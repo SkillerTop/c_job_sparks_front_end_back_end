@@ -394,6 +394,14 @@ if (!sourceDatabaseUrl) {
     });
 
     test('Recognition persists audit, outbox and approval notification', async () => {
+      const prematurePersonal = await authenticated('Employee', 'POST', '/api/v1/recognitions', {
+        recipientId: employeeIds.coordinator,
+        categoryId: categoryIds.peer,
+        description: 'Personal funding must not bypass an available allocation.',
+        isAnonymous: true,
+        fundingSource: 'PersonalWhite',
+      }, `recognition-personal-premature-${randomUUID()}`);
+      assert.equal(prematurePersonal.statusCode, 400, prematurePersonal.body);
       const beforeLayoutResponse = await authenticated('Head', 'GET', '/api/v1/workspace/layout');
       assert.equal(beforeLayoutResponse.statusCode, 200, beforeLayoutResponse.body);
       const beforePending = beforeLayoutResponse.json<{ shell: { pendingApprovals: number } }>()
@@ -456,6 +464,108 @@ if (!sourceDatabaseUrl) {
       }]);
       assert.equal(await count(`SELECT count(*) FROM app.spark_ledger_entries
         WHERE source_type='Recognition' AND source_id=$1`, [rejectedRecognition.id]), 0);
+    });
+
+    test('Personal White recognition is reserved, approved once and anonymous only outside Head and audit views', async () => {
+      const allocationIds: string[] = [];
+      for (let index = 0; index < 2; index += 1) {
+        const allocation = await authenticated('Employee', 'POST', '/api/v1/recognitions', {
+          recipientId: employeeIds.coordinator,
+          categoryId: categoryIds.peer,
+          description: `Allocation exhaustion case ${index + 1}.`,
+          isAnonymous: false,
+          fundingSource: 'Allocation',
+        }, `recognition-allocation-exhaust-${index}-${randomUUID()}`);
+        assert.equal(allocation.statusCode, 201, allocation.body);
+        allocationIds.push(allocation.json<{ id: string }>().id);
+      }
+      const before = await databasePool.query<{ balance: string }>(
+        `SELECT balance::text FROM app.spark_accounts WHERE employee_id=$1 AND spark_type='White'`,
+        [employeeIds.employee],
+      );
+      const beforeBalance = Number(before.rows[0]!.balance);
+      const response = await authenticated('Employee', 'POST', '/api/v1/recognitions', {
+        recipientId: employeeIds.coordinator,
+        categoryId: categoryIds.peer,
+        description: 'Anonymous personal White integration case.',
+        isAnonymous: true,
+        fundingSource: 'PersonalWhite',
+      }, `recognition-personal-${randomUUID()}`);
+      assert.equal(response.statusCode, 201, response.body);
+      const recognition = response.json<{
+        id: string;
+        amount: number;
+        isAnonymous: boolean;
+        fundingSource: string;
+      }>();
+      assert.equal(recognition.isAnonymous, true);
+      assert.equal(recognition.fundingSource, 'PersonalWhite');
+      const reserved = await databasePool.query<{ balance: string }>(
+        `SELECT balance::text FROM app.spark_accounts WHERE employee_id=$1 AND spark_type='White'`,
+        [employeeIds.employee],
+      );
+      assert.equal(Number(reserved.rows[0]!.balance), beforeBalance - recognition.amount);
+      assert.equal(await count(`SELECT count(*) FROM app.recognitions
+        WHERE id=$1 AND is_anonymous AND funding_source='PersonalWhite' AND reservation_operation_id IS NOT NULL`,
+      [recognition.id]), 1);
+
+      const recipientWorkspace = await authenticated('Coordinator', 'GET', '/api/v1/workspace?section=recognition');
+      assert.equal(recipientWorkspace.statusCode, 200, recipientWorkspace.body);
+      const recipientRecord = recipientWorkspace.json<{ recognitions: Array<{
+        id: string;
+        senderId: string;
+      }> }>().recognitions.find((item) => item.id === recognition.id);
+      assert.equal(recipientRecord?.senderId, 'anonymous');
+      const recipientList = await authenticated('Coordinator', 'GET', '/api/v1/recognitions?limit=100');
+      assert.equal(recipientList.statusCode, 200, recipientList.body);
+      const recipientListRecord = recipientList.json<{ items: Array<{
+        id: string;
+        nominator_employee_id: string | null;
+        nominator_name: string;
+      }> }>().items.find((item) => item.id === recognition.id);
+      assert.equal(recipientListRecord?.nominator_employee_id, null);
+      assert.equal(recipientListRecord?.nominator_name, 'Anonymous colleague');
+
+      const headWorkspace = await authenticated('Head', 'GET', '/api/v1/workspace?section=approvals');
+      assert.equal(headWorkspace.statusCode, 200, headWorkspace.body);
+      const headRecord = headWorkspace.json<{ recognitions: Array<{
+        id: string;
+        senderId: string;
+        isAnonymous: boolean;
+      }> }>().recognitions.find((item) => item.id === recognition.id);
+      assert.equal(headRecord?.senderId, employeeIds.employee);
+      assert.equal(headRecord?.isAnonymous, true);
+
+      const decisionKey = `recognition-personal-decision-${randomUUID()}`;
+      const decision = await authenticated('Head', 'POST', `/api/v1/recognitions/${recognition.id}/decision`, {
+        decision: 'Approved', reason: '',
+      }, decisionKey);
+      assert.equal(decision.statusCode, 200, decision.body);
+      const replay = await authenticated('Head', 'POST', `/api/v1/recognitions/${recognition.id}/decision`, {
+        decision: 'Approved', reason: '',
+      }, decisionKey);
+      assert.equal(replay.statusCode, 200, replay.body);
+      assert.equal(replay.headers['idempotency-replayed'], 'true');
+      assert.equal(await count(`SELECT count(*) FROM app.spark_ledger_entries entry
+        JOIN app.spark_accounts account ON account.id=entry.account_id
+        WHERE entry.source_type='Recognition' AND entry.source_id=$1
+          AND account.employee_id=$2 AND entry.amount=$3`,
+      [recognition.id, employeeIds.coordinator, recognition.amount]), 1);
+
+      const achievements = await authenticated('Coordinator', 'GET', '/api/v1/workspace?section=achievements');
+      assert.equal(achievements.statusCode, 200, achievements.body);
+      const achievement = achievements.json<{ achievements: Array<{
+        description: string;
+        awardedBy: string;
+      }> }>().achievements.find((item) => item.description === 'Anonymous personal White integration case.');
+      assert.equal(achievement?.awardedBy, 'Anonymous colleague');
+
+      for (const id of allocationIds) {
+        const cleanup = await authenticated('Head', 'POST', `/api/v1/recognitions/${id}/decision`, {
+          decision: 'Rejected', reason: 'Integration quota cleanup.',
+        }, `recognition-allocation-cleanup-${id}`);
+        assert.equal(cleanup.statusCode, 200, cleanup.body);
+      }
     });
 
     test('Award supports Coordinator, GPM, Head and Top Management scenarios', async () => {

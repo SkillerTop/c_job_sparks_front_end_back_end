@@ -157,6 +157,8 @@ export function RulesPage() {
             </LocalizedText></li>
             <li><LocalizedText>Recipients are active Employees, Coordinators or GPMs; self-recognition is blocked.</LocalizedText></li>
             <li><LocalizedText>Pending requests reserve a nomination. Rejection releases it.</LocalizedText></li>
+            <li><LocalizedText>After the quarterly nomination is used, you may gift the category amount from your own White Sparks. The amount is reserved until the Head decides and is returned after rejection.</LocalizedText></li>
+            <li><LocalizedText>Anonymous recognition hides the sender from the recipient and public achievement cards. The recipient’s Head and the audit trail always retain the sender’s identity.</LocalizedText></li>
             <li><LocalizedText>Unused peer recognition expires on the last day of each quarter.</LocalizedText></li>
             <li><LocalizedText>The recipient’s Head approves or rejects the request. A rejection always includes a reason.</LocalizedText></li>
             <li>
@@ -226,8 +228,7 @@ export function RulesPage() {
             <div>
               <dt><LocalizedText>Peer recognition</LocalizedText></dt>
               <dd>
-                <LocalizedText>The recipient’s Head approves or rejects it. Approval credits the White amount configured for the category; rejection returns the
-                nomination.
+                <LocalizedText>The recipient’s Head approves or rejects it. Approval credits the White amount configured for the category; rejection returns the nomination or releases reserved personal White Sparks.
               </LocalizedText></dd>
             </div>
             <div>

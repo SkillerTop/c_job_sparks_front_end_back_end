@@ -278,7 +278,11 @@ export const buildWorkspace = async (
            ORDER BY employee.id, spark_type.value`, [principal.departmentIds ?? [principal.departmentId]])
       : Promise.resolve([]),
     () => include('recognitions') ? rows<any>(db, `
-      SELECT r.*, cv.name AS category, cv.amount, c.id AS category_id
+      SELECT r.*, cv.name AS category, cv.amount, c.id AS category_id,
+             CASE WHEN r.is_anonymous
+                        AND r.nominator_employee_id<>$1
+                        AND NOT ($2='Head' AND recipient.department_id=ANY($3::uuid[]))
+                  THEN NULL ELSE r.nominator_employee_id END AS visible_nominator_employee_id
         FROM app.recognitions r JOIN app.spark_category_versions cv ON cv.id=r.category_version_id
         JOIN app.spark_categories c ON c.id=cv.category_id
         JOIN app.employees recipient ON recipient.id=r.recipient_employee_id
@@ -302,12 +306,17 @@ export const buildWorkspace = async (
       WHERE employee_id=$1 AND status<>'Superseded'
       ORDER BY period_start DESC, created_at DESC LIMIT 200`, [principal.employeeId]) : Promise.resolve([]),
     () => include('achievements') ? rows<any>(db, `
-      SELECT achievement.*, COALESCE(actor.display_name,'System') AS awarded_by_name,
+      SELECT achievement.*,
+             CASE WHEN COALESCE(recognition.is_anonymous,false)
+                    THEN 'Anonymous colleague'
+                  ELSE COALESCE(actor.display_name,'System') END AS awarded_by_name,
              cv.name AS category
         FROM app.achievements achievement
         LEFT JOIN app.users au ON au.id=achievement.awarded_by_user_id
         LEFT JOIN app.employees actor ON actor.user_id=au.id
         LEFT JOIN app.spark_category_versions cv ON cv.id=achievement.category_version_id
+        LEFT JOIN app.recognitions recognition
+          ON achievement.source_type='Recognition' AND recognition.id=achievement.source_id
        WHERE (
           achievement.source_type<>'PerformanceRecord'
           OR EXISTS (
@@ -442,7 +451,7 @@ export const buildWorkspace = async (
     }, {}),
     recognitions: recognitionsRaw.map((row) => ({
       id: row.id,
-      senderId: row.nominator_employee_id,
+      senderId: row.visible_nominator_employee_id ?? 'anonymous',
       recipientId: row.recipient_employee_id,
       category: row.category,
       categoryId: row.category_id,
@@ -451,6 +460,8 @@ export const buildWorkspace = async (
       createdAt: date(row.requested_at),
       status: row.status,
       rejectionReason: row.rejection_reason ?? undefined,
+      isAnonymous: row.is_anonymous,
+      fundingSource: row.funding_source,
     })),
     awardRequests: awardsRaw.map((row) => ({
       id: row.id,

@@ -43,6 +43,7 @@ test('the MVP schema is complete and ordered', async () => {
     '0025_task_board_composite_rewards.sql',
     '0026_task_board_creation_notifications.sql',
     '0027_employee_departments.sql',
+    '0028_peer_recognition_privacy_and_personal_sparks.sql',
   ]);
   for (const table of [
     'users', 'employees', 'departments', 'roles', 'role_assignments', 'projects', 'project_members',
@@ -64,6 +65,17 @@ test('employees can belong to multiple departments and keep one primary departme
   assert.match(migration, /employee_departments_one_primary_idx/);
   assert.match(migration, /WHERE head_employee_id IS NOT NULL/);
   assert.match(migration, /ON CONFLICT \(employee_id, department_id\) DO NOTHING/);
+});
+
+test('Peer Recognition persists privacy and personal White reservation invariants', async () => {
+  const migration = await readFile(
+    resolve(migrationsDirectory, '0028_peer_recognition_privacy_and_personal_sparks.sql'),
+    'utf8',
+  );
+  assert.match(migration, /ADD COLUMN is_anonymous boolean NOT NULL DEFAULT false/);
+  assert.match(migration, /funding_source IN \('Allocation', 'PersonalWhite'\)/);
+  assert.match(migration, /reservation_operation_id uuid UNIQUE/);
+  assert.match(migration, /recognitions_personal_reservation_consistent/);
 });
 
 test('Task Board schema enforces approval, state, audit and single-credit invariants', async () => {

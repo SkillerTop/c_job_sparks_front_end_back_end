@@ -50,6 +50,8 @@ const createDatabase = () => {
       (category) => category.name === item.category && category.sparkType === 'White' &&
         category.usageType === 'PeerRecognition',
     )?.id;
+    item.isAnonymous ??= false;
+    item.fundingSource ??= 'Allocation';
   });
   return snapshot;
 };
@@ -363,7 +365,10 @@ const demoSparkService = {
       database.employees,
       database.projectTeams,
     );
-    if (reservedThisQuarter >= limit)
+    const fundingSource = input.fundingSource ?? 'Allocation';
+    if (fundingSource === 'PersonalWhite' && reservedThisQuarter < limit)
+      throw new Error('Use your available quarterly nomination before gifting personal White Sparks.');
+    if (fundingSource === 'Allocation' && reservedThisQuarter >= limit)
       throw new Error('Your Peer Recognition allocation is already used or reserved for this quarter.');
     const recognition = {
       id: makeId('rec'),
@@ -375,15 +380,38 @@ const demoSparkService = {
       description: input.description.trim(),
       createdAt: new Date().toISOString(),
       status: 'Pending' as const,
+      isAnonymous: input.isAnonymous ?? false,
+      fundingSource,
     };
-    database.recognitions.unshift(recognition);
-    addAudit(
-      'RECOGNITION_CREATED',
-      senderId,
-      recognition.id,
-      `Recognition for ${employeeName(input.recipientId)} created.`,
-    );
-    return { recognition, snapshot: clone() };
+    return atomic(() => {
+      if (fundingSource === 'PersonalWhite') {
+        const available = calculateBalances(database.transactions, senderId).White;
+        if (available < recognition.amount)
+          throw new Error(`Not enough White Sparks. Available: ${available}; required: ${recognition.amount}.`);
+        addTransaction({
+          employeeId: senderId,
+          sparkType: 'White',
+          amount: -recognition.amount,
+          transactionType: 'Debit',
+          source: 'Peer Recognition reservation',
+          category: recognition.category,
+          categoryId: recognition.categoryId,
+          description: recognition.description,
+          awardedBy: senderId,
+          approvedBy: senderId,
+          quarter: database.settings.currentQuarter,
+          relatedRequestId: recognition.id,
+        });
+      }
+      database.recognitions.unshift(recognition);
+      addAudit(
+        'RECOGNITION_CREATED',
+        senderId,
+        recognition.id,
+        `Recognition for ${employeeName(input.recipientId)} created.`,
+      );
+      return { recognition, snapshot: clone() };
+    });
   },
 
   async reviewRecognition(id: string, decision: 'Approved' | 'Rejected', reason: string, approverId: string) {
@@ -396,8 +424,19 @@ const demoSparkService = {
     if (decision === 'Approved' && isQualityGateActive(recognition.recipientId, database.qualityGates)) {
       throw new Error('Approval blocked: the recipient has an active Quality Gate.');
     }
+    const personalReservation = decision === 'Rejected' && recognition.fundingSource === 'PersonalWhite'
+      ? database.transactions.find(
+          (item) => item.relatedRequestId === recognition.id && item.source === 'Peer Recognition reservation',
+        )
+      : undefined;
+    if (decision === 'Rejected' && recognition.fundingSource === 'PersonalWhite' &&
+        (!personalReservation || personalReservation.status !== 'Completed'))
+      throw new Error('The personal White Spark reservation is missing.');
     recognition.status = decision;
     recognition.rejectionReason = decision === 'Rejected' ? reason.trim() : undefined;
+    if (decision === 'Rejected' && recognition.fundingSource === 'PersonalWhite') {
+      personalReservation!.status = 'Reversed';
+    }
     if (decision === 'Approved') {
       addTransaction({
         employeeId: recognition.recipientId,
@@ -408,7 +447,7 @@ const demoSparkService = {
         category: recognition.category,
         categoryId: recognition.categoryId,
         description: recognition.description,
-        awardedBy: recognition.senderId,
+        awardedBy: recognition.isAnonymous ? 'anonymous' : recognition.senderId,
         approvedBy: approverId,
         quarter: database.settings.currentQuarter,
         relatedRequestId: recognition.id,
@@ -418,7 +457,7 @@ const demoSparkService = {
         sparkType: 'White',
         category: recognition.category,
         description: recognition.description,
-        awardedBy: recognition.senderId,
+        awardedBy: recognition.isAnonymous ? 'anonymous' : recognition.senderId,
       });
     }
     addAudit(

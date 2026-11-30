@@ -361,6 +361,83 @@ test('Pending nominations reserve quota; rejection releases it', async () => {
   const result = await sparkService.createRecognition('emp-alex', 'Employee', recognition());
   assert.equal(result.recognition.status, 'Pending');
 });
+test('Personal White fallback reserves funds, keeps Head identity access and anonymizes the recipient record', async () => {
+  const category = (await snapshot()).categories.find(
+    (item) => item.active && item.usageType === 'PeerRecognition',
+  );
+  const recipient = await addEmployee({ departmentId: 'dep-design' });
+  const before = await snapshot();
+  const senderBefore = calculateBalances(before.transactions, 'emp-alex').White;
+  const recipientBefore = calculateBalances(before.transactions, recipient.id).White;
+  const created = await sparkService.createRecognition('emp-alex', 'Employee', {
+    recipientId: recipient.id,
+    category: category.name,
+    description: 'Shared an approved reusable engineering method.',
+    isAnonymous: true,
+    fundingSource: 'PersonalWhite',
+  });
+  assert.equal(created.recognition.isAnonymous, true);
+  assert.equal(created.recognition.fundingSource, 'PersonalWhite');
+  assert.equal(
+    calculateBalances(created.snapshot.transactions, 'emp-alex').White,
+    senderBefore - category.amount,
+  );
+  assert.equal(
+    selectApprovalQueue(created.snapshot, 'emp-olivia')
+      .find((item) => item.id === created.recognition.id)?.awardedBy,
+    'emp-alex',
+  );
+
+  const approved = await sparkService.reviewRecognition(
+    created.recognition.id,
+    'Approved',
+    '',
+    'emp-olivia',
+  );
+  assert.equal(calculateBalances(approved.transactions, 'emp-alex').White, senderBefore - category.amount);
+  assert.equal(calculateBalances(approved.transactions, recipient.id).White, recipientBefore + category.amount);
+  assert.equal(
+    approved.achievements.find((item) => item.employeeId === recipient.id && item.description.includes('reusable'))
+      ?.awardedBy,
+    'anonymous',
+  );
+});
+test('Rejected personal White recognition releases its reservation and personal funding cannot bypass an unused nomination', async () => {
+  const category = (await snapshot()).categories.find(
+    (item) => item.active && item.usageType === 'PeerRecognition',
+  );
+  await assert.rejects(
+    sparkService.createRecognition('emp-sam', 'Coordinator', {
+      recipientId: 'emp-alex',
+      category: category.name,
+      description: 'Should use the remaining allocation first.',
+      isAnonymous: false,
+      fundingSource: 'PersonalWhite',
+    }),
+    /available quarterly nomination/,
+  );
+  const before = await snapshot();
+  const senderBefore = calculateBalances(before.transactions, 'emp-alex').White;
+  const recipient = await addEmployee({ departmentId: 'dep-design' });
+  const created = await sparkService.createRecognition('emp-alex', 'Employee', {
+    recipientId: recipient.id,
+    category: category.name,
+    description: 'Reservation release regression case.',
+    isAnonymous: false,
+    fundingSource: 'PersonalWhite',
+  });
+  const rejected = await sparkService.reviewRecognition(
+    created.recognition.id,
+    'Rejected',
+    'Not enough evidence.',
+    'emp-olivia',
+  );
+  assert.equal(calculateBalances(rejected.transactions, 'emp-alex').White, senderBefore);
+  assert.equal(
+    rejected.transactions.find((item) => item.relatedRequestId === created.recognition.id)?.status,
+    'Reversed',
+  );
+});
 test('White approval under a Gate changes neither request nor Ledger', async () => {
   const before = await snapshot();
   await assert.rejects(sparkService.reviewRecognition('rec-002', 'Approved', '', HEAD), /Quality Gate/);

@@ -57,7 +57,9 @@ export function CompanyAchievementsPage() {
       .sort((left, right) => right.date.localeCompare(left.date));
   }, [departments, employees, query, snapshot, sparkFilter]);
 
-  const personName = (id: string) => employees.get(id)?.name ?? 'C-Job';
+  const personName = (id: string) => id === 'anonymous' || id === 'Anonymous colleague'
+    ? 'Anonymous colleague'
+    : employees.get(id)?.name ?? (id || 'C-Job');
 
   return (
     <PageTransition>

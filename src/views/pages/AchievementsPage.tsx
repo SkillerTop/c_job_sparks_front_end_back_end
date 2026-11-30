@@ -27,7 +27,9 @@ export function AchievementsPage() {
     .sort((a, b) => b.date.localeCompare(a.date));
   const visibleItems = expanded ? items : items.slice(0, 3);
   const lifetime = selectAuthoritativeLifetimeEarnings(snapshot!, currentUserId);
-  const personName = (id: string) => snapshot!.employees.find((item) => item.id === id)?.name ?? 'C-Job';
+  const personName = (id: string) => id === 'anonymous' || id === 'Anonymous colleague'
+    ? 'Anonymous colleague'
+    : snapshot!.employees.find((item) => item.id === id)?.name ?? (id || 'C-Job');
   return (
     <PageTransition>
       <PageHeader

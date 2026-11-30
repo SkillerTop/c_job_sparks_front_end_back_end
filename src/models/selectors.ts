@@ -87,6 +87,8 @@ export type ApprovalQueueItem = {
   description: string;
   amount: number;
   createdAt: string;
+  isAnonymous: boolean;
+  fundingSource: 'Allocation' | 'PersonalWhite';
 };
 
 export const selectApprovalQueue = (snapshot: AppSnapshot, actorId: string): ApprovalQueueItem[] => {
@@ -101,6 +103,8 @@ export const selectApprovalQueue = (snapshot: AppSnapshot, actorId: string): App
     description: item.description,
     amount: item.amount,
     createdAt: item.createdAt,
+    isAnonymous: item.isAnonymous,
+    fundingSource: item.fundingSource,
   }));
   const awards = pending.awards.map((item) => ({
     id: item.id,
@@ -112,6 +116,8 @@ export const selectApprovalQueue = (snapshot: AppSnapshot, actorId: string): App
     description: item.description,
     amount: item.amount,
     createdAt: item.createdAt,
+    isAnonymous: false,
+    fundingSource: 'Allocation' as const,
   }));
   return [...recognitions, ...awards].sort((left, right) =>
     right.createdAt.localeCompare(left.createdAt));

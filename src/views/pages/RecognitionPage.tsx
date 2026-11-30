@@ -21,7 +21,7 @@ export function RecognitionPage() {
   const controller = useRecognitionController();
   const { snapshot } = useSpark();
   const [historyExpanded, setHistoryExpanded] = useState(false);
-  const remaining = Math.max(0, controller.quota - controller.usedCount);
+  const remaining = controller.remaining;
   const selectedCategory = controller.categories.find((category) => category.name === controller.form.category);
   const visibleRecognitions = historyExpanded
     ? controller.ownRecognitions
@@ -52,7 +52,7 @@ export function RecognitionPage() {
             </span>
             <div>
               <h2><LocalizedText>New recognition</LocalizedText></h2>
-              <p><LocalizedText>All fields are required. The recipient's Head of Department reviews the contribution.</LocalizedText></p>
+              <p><LocalizedText>Recipient, category and description are required. Privacy and personal funding are optional. The recipient's Head of Department reviews the contribution.</LocalizedText></p>
             </div>
           </div>
           {controller.message && (
@@ -115,6 +115,43 @@ export function RecognitionPage() {
                 <CategoryDetailsCard category={selectedCategory} />
               </div>
             ) : null}
+            <div className={`${styles.fieldFull} ${styles.recognitionOptions}`}>
+              <label className={styles.recognitionOption}>
+                <input
+                  type="checkbox"
+                  checked={controller.form.isAnonymous}
+                  onChange={(event) => controller.setField('isAnonymous', event.target.checked)}
+                />
+                <span>
+                  <strong><LocalizedText>Send anonymously</LocalizedText></strong>
+                  <small>
+                    <LocalizedText>The recipient will see “Anonymous colleague”. Their Head and the audit trail will still show your identity.</LocalizedText>
+                  </small>
+                </span>
+              </label>
+              {remaining === 0 && (
+                <label className={`${styles.recognitionOption} ${styles.recognitionOptionPersonal}`}>
+                  <input
+                    type="checkbox"
+                    checked={controller.form.fundingSource === 'PersonalWhite'}
+                    onChange={(event) => controller.setField(
+                      'fundingSource',
+                      event.target.checked ? 'PersonalWhite' : 'Allocation',
+                    )}
+                  />
+                  <span>
+                    <strong><LocalizedText>Use my own White Sparks</LocalizedText></strong>
+                    <small>
+                      <LocalizedText>Your quarterly nomination is used. The selected amount will be reserved now, transferred after Head approval, and returned if rejected.</LocalizedText>{' '}
+                      <LocalizedText>Available:</LocalizedText> {controller.personalWhiteBalance} White.
+                    </small>
+                  </span>
+                </label>
+              )}
+              {controller.errors.fundingSource && (
+                <small className={styles.fieldError}>{controller.errors.fundingSource}</small>
+              )}
+            </div>
             <label className={`${styles.formField} ${styles.fieldFull}`}>
               <span>
                 <LocalizedText>Reason / description </LocalizedText><b aria-hidden="true">*</b>
@@ -146,7 +183,7 @@ export function RecognitionPage() {
             <button
               className={styles.primaryButton}
               type="submit"
-              disabled={controller.submitting || remaining === 0}
+              disabled={controller.submitting || controller.fundingBlocked}
             >
               {controller.submitting ? <span className={styles.spinner} /> : <Send size={16} />}
               <LocalizedText>{controller.submitting ? 'Sending…' : 'Send recognition'}</LocalizedText>
@@ -175,6 +212,9 @@ export function RecognitionPage() {
               <LocalizedText>Pending requests reserve a nomination; rejection makes it available again. Unused nominations
               never roll over to the next quarter.
             </LocalizedText></p>
+            <p>
+              <LocalizedText>After the allocation is used, you can continue recognizing colleagues with your own White Sparks.</LocalizedText>
+            </p>
             <p className={styles.quotaDeadline}>
               <CalendarClock size={16} /> <LocalizedText>Use this allocation by</LocalizedText>{' '}
               <strong>{quarterEndLabel(snapshot!.settings.currentQuarter)}</strong>.
@@ -207,6 +247,10 @@ export function RecognitionPage() {
                       <p>
                         {item.category} · +{item.amount} White · {formatDate(item.createdAt)}
                       </p>
+                      <small>
+                        {item.isAnonymous && <><LocalizedText>Anonymous to recipient</LocalizedText> · </>}
+                        <LocalizedText>{item.fundingSource === 'PersonalWhite' ? 'Personal White Sparks' : 'Quarterly nomination'}</LocalizedText>
+                      </small>
                       {item.rejectionReason && <small>{item.rejectionReason}</small>}
                     </div>
                     <StatusBadge status={item.status} />

@@ -118,6 +118,8 @@ export const apiSparkService = {
       recipientId: input.recipientId,
       categoryId: categoryId(input.category, 'White', 'PeerRecognition'),
       description: input.description,
+      isAnonymous: input.isAnonymous,
+      fundingSource: input.fundingSource,
     });
     return { recognition, snapshot: await workspace() };
   },

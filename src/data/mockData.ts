@@ -441,6 +441,8 @@ export const initialSnapshot: AppSnapshot = {
       description: 'Alex helped the team resolve a vessel-layout review and documented the solution.',
       createdAt: '2026-08-18T14:05:00Z',
       status: 'Approved',
+      isAnonymous: false,
+      fundingSource: 'Allocation',
     },
     {
       id: 'rec-002',
@@ -451,6 +453,8 @@ export const initialSnapshot: AppSnapshot = {
       description: 'Nora found a subtle drawing-data issue before delivery.',
       createdAt: '2026-08-26T10:30:00Z',
       status: 'Pending',
+      isAnonymous: false,
+      fundingSource: 'Allocation',
     },
     {
       id: 'rec-003',
@@ -462,6 +466,8 @@ export const initialSnapshot: AppSnapshot = {
       createdAt: '2026-07-09T09:00:00Z',
       status: 'Rejected',
       rejectionReason: 'Please add a clearer description of the measurable contribution.',
+      isAnonymous: false,
+      fundingSource: 'Allocation',
     },
     {
       id: 'rec-004',
@@ -472,6 +478,8 @@ export const initialSnapshot: AppSnapshot = {
       description: 'Protected the release by checking all migration paths.',
       createdAt: '2026-08-27T16:10:00Z',
       status: 'Pending',
+      isAnonymous: false,
+      fundingSource: 'Allocation',
     },
   ],
   awardRequests: [

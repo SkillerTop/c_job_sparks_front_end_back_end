@@ -87,7 +87,11 @@ export interface PeerRecognition {
   createdAt: string;
   status: RequestStatus;
   rejectionReason?: string;
+  isAnonymous: boolean;
+  fundingSource: RecognitionFundingSource;
 }
+
+export type RecognitionFundingSource = 'Allocation' | 'PersonalWhite';
 
 export interface AwardRequest {
   id: string;
@@ -288,6 +292,8 @@ export interface RecognitionInput {
   recipientId: string;
   category: string;
   description: string;
+  isAnonymous: boolean;
+  fundingSource: RecognitionFundingSource;
 }
 
 export interface AwardInput {

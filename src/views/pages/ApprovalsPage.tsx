@@ -100,6 +100,18 @@ export function ApprovalsPage() {
                     <dt><LocalizedText>Awarded by</LocalizedText></dt>
                     <dd>{sender.name}</dd>
                   </div>
+                  {item.kind === 'Recognition' && (
+                    <div>
+                      <dt><LocalizedText>Recipient visibility</LocalizedText></dt>
+                      <dd><LocalizedText>{item.isAnonymous ? 'Anonymous to recipient' : 'Sender visible'}</LocalizedText></dd>
+                    </div>
+                  )}
+                  {item.kind === 'Recognition' && (
+                    <div>
+                      <dt><LocalizedText>Funding</LocalizedText></dt>
+                      <dd><LocalizedText>{item.fundingSource === 'PersonalWhite' ? 'Personal White Sparks' : 'Quarterly nomination'}</LocalizedText></dd>
+                    </div>
+                  )}
                   <div>
                     <dt><LocalizedText>Date</LocalizedText></dt>
                     <dd>{formatDate(item.createdAt)}</dd>

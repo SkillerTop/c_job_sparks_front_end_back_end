@@ -114,7 +114,13 @@ const sharedWorkedColleagues = async (db: PoolClient, employeeId: string) => {
 export const createRecognition = async (
   db: PoolClient,
   principal: AuthenticatedPrincipal,
-  input: { recipientId: string; categoryId: string; description: string },
+  input: {
+    recipientId: string;
+    categoryId: string;
+    description: string;
+    isAnonymous?: boolean;
+    fundingSource?: 'Allocation' | 'PersonalWhite';
+  },
   requestId: string,
 ) => {
   const description = input.description.trim();
@@ -142,17 +148,51 @@ export const createRecognition = async (
         AND period_start=$2 AND status IN ('Reserved','Consumed')`,
     [principal.employeeId, period.start],
   );
-  if (Number(used.count) >= limit)
+  const usedCount = Number(used.count);
+  const fundingSource = input.fundingSource ?? 'Allocation';
+  if (fundingSource === 'PersonalWhite' && usedCount < limit)
+    throw badRequest(
+      'PERSONAL_SPARKS_NOT_AVAILABLE',
+      'Use your available quarterly nomination before gifting personal White Sparks.',
+    );
+  if (fundingSource === 'Allocation' && usedCount >= limit)
     throw conflict('QUOTA_EXHAUSTED', 'Your Peer Recognition quota is used or reserved for this quarter.', {
       limit,
-      used: Number(used.count),
+      used: usedCount,
+      personalFundingAvailable: true,
+      requiredWhite: Number(category.amount),
     });
   const id = randomUUID();
+  const reservation = fundingSource === 'PersonalWhite'
+    ? await postLedgerOperation(db, {
+        operationType: 'PeerRecognition',
+        actorUserId: principal.userId,
+        subjectEmployeeId: principal.employeeId,
+        ruleSetVersionId: rules.id,
+        sourceType: 'Recognition',
+        sourceId: id,
+        requestId,
+        description: `Peer Recognition reservation: ${category.name}`,
+        metadata: { purpose: 'PersonalWhiteReservation' },
+        entries: [{
+          employeeId: principal.employeeId,
+          sparkType: 'White',
+          amount: -Number(category.amount),
+          entryKind: 'Debit',
+          categoryVersionId: category.category_version_id,
+          sourceType: 'Recognition',
+          sourceId: id,
+          description: `Reserved for Peer Recognition: ${description}`,
+          metadata: { purpose: 'PersonalWhiteReservation' },
+        }],
+      })
+    : null;
   await db.query(
     `INSERT INTO app.recognitions
       (id, nominator_employee_id, recipient_employee_id, recipient_department_id,
-       category_version_id, rule_set_version_id, description, request_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+       category_version_id, rule_set_version_id, description, request_id, is_anonymous,
+       funding_source, reservation_operation_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
     [
       id,
       principal.employeeId,
@@ -162,15 +202,19 @@ export const createRecognition = async (
       rules.id,
       description,
       requestId,
+      input.isAnonymous ?? false,
+      fundingSource,
+      reservation?.operationId ?? null,
     ],
   );
-  await db.query(
-    `INSERT INTO app.quota_reservations
-      (subject_type, subject_id, owner_employee_id, category_id, spark_type,
-       period_start, period_end, amount)
-     VALUES ('Recognition',$1,$2,$3,'White',$4,$5,1)`,
-    [id, principal.employeeId, category.category_id, period.start, period.end],
-  );
+  if (fundingSource === 'Allocation')
+    await db.query(
+      `INSERT INTO app.quota_reservations
+        (subject_type, subject_id, owner_employee_id, category_id, spark_type,
+         period_start, period_end, amount)
+       VALUES ('Recognition',$1,$2,$3,'White',$4,$5,1)`,
+      [id, principal.employeeId, category.category_id, period.start, period.end],
+    );
   await db.query(
     `INSERT INTO app.approval_actions
       (subject_type, subject_id, action, actor_user_id, resulting_status, request_id)
@@ -187,6 +231,8 @@ export const createRecognition = async (
     description,
     createdAt: new Date().toISOString(),
     status: 'Pending',
+    isAnonymous: input.isAnonymous ?? false,
+    fundingSource,
   };
 };
 
@@ -200,6 +246,46 @@ const activeQualityGate = async (db: PoolClient, employeeId: string) =>
       [employeeId],
     )
   ).rows[0] ?? null;
+
+const releasePersonalWhiteReservation = async (
+  db: PoolClient,
+  recognition: {
+    id: string;
+    nominator_employee_id: string;
+    category_version_id: string;
+    spark_amount: string | number;
+    rule_set_version_id: string;
+    reservation_operation_id: string | null;
+    description: string;
+  },
+  actorUserId: string,
+  requestId: string,
+) => {
+  if (!recognition.reservation_operation_id) throw new Error('Personal White reservation is missing.');
+  await postLedgerOperation(db, {
+    operationType: 'Reversal',
+    actorUserId,
+    subjectEmployeeId: recognition.nominator_employee_id,
+    ruleSetVersionId: recognition.rule_set_version_id,
+    reversalOfOperationId: recognition.reservation_operation_id,
+    sourceType: 'Recognition',
+    sourceId: recognition.id,
+    requestId,
+    description: 'Peer Recognition personal White reservation released',
+    metadata: { purpose: 'PersonalWhiteReservationRelease' },
+    entries: [{
+      employeeId: recognition.nominator_employee_id,
+      sparkType: 'White',
+      amount: Number(recognition.spark_amount),
+      entryKind: 'Reversal',
+      categoryVersionId: recognition.category_version_id,
+      sourceType: 'Recognition',
+      sourceId: recognition.id,
+      description: `Released Peer Recognition reservation: ${recognition.description}`,
+      metadata: { purpose: 'PersonalWhiteReservationRelease' },
+    }],
+  });
+};
 
 export const decideRecognition = async (
   db: PoolClient,
@@ -223,12 +309,18 @@ export const decideRecognition = async (
     spark_amount: string | number;
     rule_set_version_id: string;
     description: string;
+    is_anonymous: boolean;
+    funding_source: 'Allocation' | 'PersonalWhite';
+    reservation_operation_id: string | null;
+    nominator_user_id: string;
   }>(
     db,
-    `SELECT r.*, v.amount AS spark_amount, recipient.department_id AS current_recipient_department_id
+    `SELECT r.*, v.amount AS spark_amount, recipient.department_id AS current_recipient_department_id,
+            nominator.user_id AS nominator_user_id
        FROM app.recognitions r
        JOIN app.spark_category_versions v ON v.id=r.category_version_id
        JOIN app.employees recipient ON recipient.id=r.recipient_employee_id
+       JOIN app.employees nominator ON nominator.id=r.nominator_employee_id
       WHERE r.id=$1 FOR UPDATE OF r`,
     [recognitionId],
   ).catch(() => {
@@ -243,36 +335,46 @@ export const decideRecognition = async (
               rejection_reason=$3 WHERE id=$1`,
       [recognitionId, principal.userId, reason.trim()],
     );
-    await db.query(
-      `UPDATE app.quota_reservations SET status='Released', resolved_at=clock_timestamp()
-        WHERE subject_type='Recognition' AND subject_id=$1 AND status='Reserved'`,
-      [recognitionId],
-    );
+    if (recognition.funding_source === 'PersonalWhite')
+      await releasePersonalWhiteReservation(db, recognition, principal.userId, requestId);
+    else
+      await db.query(
+        `UPDATE app.quota_reservations SET status='Released', resolved_at=clock_timestamp()
+          WHERE subject_type='Recognition' AND subject_id=$1 AND status='Reserved'`,
+        [recognitionId],
+      );
   } else {
-    const reservation = await one<{ period_start: string; amount: string | number }>(db,
-      `SELECT period_start,amount FROM app.quota_reservations
-        WHERE subject_type='Recognition' AND subject_id=$1 AND status='Reserved' FOR UPDATE`, [recognitionId]);
     const currentRules = await effectiveRuleSet(db);
     const nominator = await employeeWithRole(db, recognition.nominator_employee_id);
     if (!['Employee', 'Coordinator', 'GPM'].includes(nominator.role))
       throw conflict('ROLE_CHANGED', 'The nominator is no longer eligible for Peer Recognition.');
-    const controlled = nominator.role === 'Coordinator'
-      ? await sharedWorkedColleagues(db, recognition.nominator_employee_id)
-      : 0;
-    const currentLimit = peerRecognitionQuota(nominator.role, Number(currentRules.peer_quarterly_limit), controlled,
-      Number(currentRules.coordinator_team_multiplier));
-    const currentUsage = await one<{ total: string | number }>(db, `SELECT COALESCE(sum(amount),0) AS total
-      FROM app.quota_reservations WHERE owner_employee_id=$1 AND subject_type='Recognition' AND period_start=$2
-        AND status IN ('Reserved','Consumed')`, [recognition.nominator_employee_id, reservation.period_start]);
-    if (Number(currentUsage.total) > currentLimit)
-      throw conflict('QUOTA_EXHAUSTED', 'The current Peer Recognition quota no longer permits this approval.');
+    if (recognition.funding_source === 'Allocation') {
+      const reservation = await one<{ period_start: string; amount: string | number }>(db,
+        `SELECT period_start,amount FROM app.quota_reservations
+          WHERE subject_type='Recognition' AND subject_id=$1 AND status='Reserved' FOR UPDATE`, [recognitionId]);
+      const controlled = nominator.role === 'Coordinator'
+        ? await sharedWorkedColleagues(db, recognition.nominator_employee_id)
+        : 0;
+      const currentLimit = peerRecognitionQuota(nominator.role, Number(currentRules.peer_quarterly_limit), controlled,
+        Number(currentRules.coordinator_team_multiplier));
+      const currentUsage = await one<{ total: string | number }>(db, `SELECT COALESCE(sum(amount),0) AS total
+        FROM app.quota_reservations WHERE owner_employee_id=$1 AND subject_type='Recognition' AND period_start=$2
+          AND status IN ('Reserved','Consumed')`, [recognition.nominator_employee_id, reservation.period_start]);
+      if (Number(currentUsage.total) > currentLimit)
+        throw conflict('QUOTA_EXHAUSTED', 'The current Peer Recognition quota no longer permits this approval.');
+    } else if (!recognition.reservation_operation_id) {
+      throw conflict('RESERVATION_MISSING', 'The personal White Spark reservation is missing.');
+    }
     const gate = await activeQualityGate(db, recognition.recipient_employee_id);
     if (gate) {
       await db.query(`UPDATE app.recognitions SET status='BlockedByQualityGate',quality_gate_id=$2,
         decided_at=clock_timestamp(),decided_by_user_id=$3,rejection_reason='Blocked by active Quality Gate'
         WHERE id=$1`, [recognitionId, gate.id, principal.userId]);
-      await db.query(`UPDATE app.quota_reservations SET status='Released',resolved_at=clock_timestamp()
-        WHERE subject_type='Recognition' AND subject_id=$1 AND status='Reserved'`, [recognitionId]);
+      if (recognition.funding_source === 'PersonalWhite')
+        await releasePersonalWhiteReservation(db, recognition, principal.userId, requestId);
+      else
+        await db.query(`UPDATE app.quota_reservations SET status='Released',resolved_at=clock_timestamp()
+          WHERE subject_type='Recognition' AND subject_id=$1 AND status='Reserved'`, [recognitionId]);
       await db.query(`INSERT INTO app.approval_actions
         (subject_type,subject_id,action,actor_user_id,reason,previous_status,resulting_status,request_id)
         VALUES ('Recognition',$1,'Cancelled',$2,'Blocked by active Quality Gate','Pending','BlockedByQualityGate',$3)`,
@@ -306,11 +408,12 @@ export const decideRecognition = async (
               operation_id=$3 WHERE id=$1`,
       [recognitionId, principal.userId, ledger.operationId],
     );
-    await db.query(
-      `UPDATE app.quota_reservations SET status='Consumed', resolved_at=clock_timestamp()
-        WHERE subject_type='Recognition' AND subject_id=$1 AND status='Reserved'`,
-      [recognitionId],
-    );
+    if (recognition.funding_source === 'Allocation')
+      await db.query(
+        `UPDATE app.quota_reservations SET status='Consumed', resolved_at=clock_timestamp()
+          WHERE subject_type='Recognition' AND subject_id=$1 AND status='Reserved'`,
+        [recognitionId],
+      );
     await db.query(
       `INSERT INTO app.achievements
         (employee_id, achievement_type, title, description, spark_type, spark_amount,
@@ -324,7 +427,7 @@ export const decideRecognition = async (
         Number(recognition.spark_amount),
         recognition.category_version_id,
         ledger.operationId,
-        principal.userId,
+        recognition.nominator_user_id,
       ],
     );
   }

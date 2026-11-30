@@ -810,7 +810,15 @@ export const registerRoutes = async (
       const query = pagination(request);
       const values = await rows<any>(app.db, `SELECT recognition.*,recognition.requested_at::text AS requested_at,
         version.name AS category,version.amount,category.id AS category_id,
-        nominator.display_name AS nominator_name,recipient.display_name AS recipient_name
+        CASE WHEN recognition.is_anonymous
+                   AND recognition.nominator_employee_id<>$1
+                   AND NOT ($2='Head' AND recipient.department_id=ANY($3::uuid[]))
+             THEN NULL ELSE recognition.nominator_employee_id END AS nominator_employee_id,
+        CASE WHEN recognition.is_anonymous
+                   AND recognition.nominator_employee_id<>$1
+                   AND NOT ($2='Head' AND recipient.department_id=ANY($3::uuid[]))
+             THEN 'Anonymous colleague' ELSE nominator.display_name END AS nominator_name,
+        recipient.display_name AS recipient_name
         FROM app.recognitions recognition
         JOIN app.spark_category_versions version ON version.id=recognition.category_version_id
         JOIN app.spark_categories category ON category.id=version.category_id
@@ -887,7 +895,13 @@ export const registerRoutes = async (
     protectedApp.post('/api/v1/recognitions', async (request, reply) => {
       const principal = principalOf(request);
       const input = jsonBody(
-        z.object({ recipientId: idSchema, categoryId: idSchema, description: z.string().min(1).max(4000) }),
+        z.object({
+          recipientId: idSchema,
+          categoryId: idSchema,
+          description: z.string().min(1).max(4000),
+          isAnonymous: z.boolean().default(false),
+          fundingSource: z.enum(['Allocation', 'PersonalWhite']).default('Allocation'),
+        }),
         request,
       );
       const result = await withIdempotency(app.db, principal.userId, 'recognitions:create', idempotencyKey(request), input, 201,

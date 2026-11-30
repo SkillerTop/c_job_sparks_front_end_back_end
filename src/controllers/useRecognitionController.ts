@@ -4,9 +4,16 @@ import type { RecognitionInput } from '@/models';
 import { useSpark } from '@/controllers/SparkContext';
 import { useRecognitionRecipients } from '@/controllers/useRecognitionRecipients';
 import { recognitionQuota } from '@/utils/sparkRules';
+import { calculateBalances } from '@/utils/sparkRules';
 import { quarterForDate } from '@/utils/quarter';
 
-const emptyForm: RecognitionInput = { recipientId: '', category: '', description: '' };
+const emptyForm: RecognitionInput = {
+  recipientId: '',
+  category: '',
+  description: '',
+  isAnonymous: false,
+  fundingSource: 'Allocation',
+};
 
 export function useRecognitionController() {
   const { snapshot, currentUserId, activeRole, createRecognition } = useSpark();
@@ -33,7 +40,9 @@ export function useRecognitionController() {
   );
   const usedCount = ownRecognitions.filter(
     (item) =>
-      item.status !== 'Rejected' && quarterForDate(item.createdAt) === snapshot?.settings.currentQuarter,
+      item.fundingSource === 'Allocation' &&
+      ['Pending', 'Approved'].includes(item.status) &&
+      quarterForDate(item.createdAt) === snapshot?.settings.currentQuarter,
   ).length;
   const quota = snapshot
     ? recognitionQuota(
@@ -44,8 +53,20 @@ export function useRecognitionController() {
         snapshot.projectTeams,
       )
     : 1;
+  const remaining = Math.max(0, quota - usedCount);
+  const selectedCategory = snapshot?.categories.find(
+    (category) => category.active && category.usageType === 'PeerRecognition' && category.name === form.category,
+  );
+  const personalWhiteBalance = snapshot?.shell?.balances.White ??
+    (snapshot ? calculateBalances(snapshot.transactions, currentUserId).White : 0);
+  const personalFundingSelected = form.fundingSource === 'PersonalWhite';
+  const fundingBlocked = remaining === 0 && !personalFundingSelected;
+  useEffect(() => {
+    if (remaining > 0 && form.fundingSource === 'PersonalWhite')
+      setForm((current) => ({ ...current, fundingSource: 'Allocation' }));
+  }, [form.fundingSource, remaining]);
 
-  const setField = (field: keyof RecognitionInput, value: string) => {
+  const setField = <Key extends keyof RecognitionInput>(field: Key, value: RecognitionInput[Key]) => {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: '' }));
     setMessage(null);
@@ -56,6 +77,10 @@ export function useRecognitionController() {
     if (!form.recipientId) nextErrors.recipientId = 'Choose a recipient.';
     if (!form.category) nextErrors.category = 'Choose a recognition category.';
     if (!form.description.trim()) nextErrors.description = 'Describe the contribution.';
+    if (remaining === 0 && !personalFundingSelected)
+      nextErrors.fundingSource = 'Use your own White Sparks to continue after your nomination is used.';
+    if (personalFundingSelected && selectedCategory && personalWhiteBalance < selectedCategory.amount)
+      nextErrors.fundingSource = `Not enough White Sparks. Available: ${personalWhiteBalance}; required: ${selectedCategory.amount}.`;
     if (Object.keys(nextErrors).length) {
       setErrors(nextErrors);
       setMessage({ tone: 'error', text: 'Review the highlighted fields.' });
@@ -89,6 +114,9 @@ export function useRecognitionController() {
     ownRecognitions,
     quota,
     usedCount,
+    remaining,
+    personalWhiteBalance,
+    fundingBlocked,
     categories:
       snapshot?.categories
         .filter((category) => category.active && category.usageType === 'PeerRecognition')

@@ -5,6 +5,7 @@ import {
   Database,
   FileSpreadsheet,
   History,
+  ListFilter,
   RefreshCcw,
   Settings2,
   ShieldCheck,
@@ -13,7 +14,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Feedback } from '@/views/components/common/Feedback';
 import { Modal } from '@/views/components/common/Modal';
@@ -36,10 +37,18 @@ import { useUserPreferences } from '@/controllers/UserPreferencesContext';
 import styles from '@/views/styles/app.module.css';
 import adminStyles from '@/views/styles/admin.module.css';
 import { LocalizedText } from '@/views/components/common/LocalizedText';
+import { auditEventMatchesFilter, type AuditEventFilter } from '@/models/audit';
 
 
 type Tab = 'Access' | 'Shop' | 'Accounting' | 'Import' | 'Directory' | 'Rules' | 'Audit';
 const ADMIN_TABS: Tab[] = ['Access', 'Shop', 'Accounting', 'Import', 'Directory', 'Rules', 'Audit'];
+const AUDIT_FILTER_OPTIONS = [
+  { value: 'all', label: 'All events' },
+  { value: 'employee', label: 'Employee updates' },
+  { value: 'award', label: 'Award updates' },
+  { value: 'task', label: 'Task updates' },
+  { value: 'shop', label: 'Shop updates' },
+] satisfies ReadonlyArray<{ value: AuditEventFilter; label: string }>;
 
 export function AdminPage() {
   const { localize } = useUserPreferences();
@@ -57,9 +66,16 @@ export function AdminPage() {
   const [processing, setProcessing] = useState(false);
   const [replaceOpen, setReplaceOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
+  const [auditFilter, setAuditFilter] = useState<AuditEventFilter>('all');
   const [message, setMessage] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const kindLabel = kind === 'Evaluation' ? 'Personal cards reward' : 'KPI';
+  const filteredAuditEvents = useMemo(
+    () => [...snapshot!.auditEvents]
+      .filter((event) => auditEventMatchesFilter(event.action, auditFilter))
+      .sort((a, b) => b.dateTime.localeCompare(a.dateTime)),
+    [auditFilter, snapshot],
+  );
   const selectTab = (nextTab: Tab, focus = false) => {
     navigate(
       { pathname: location.pathname, search: `?tab=${nextTab.toLowerCase()}` },
@@ -462,10 +478,26 @@ export function AdminPage() {
             </div>
             <History size={20} />
           </div>
+          <div className={styles.auditFilterBar}>
+            <div className={styles.auditFilterControl}>
+              <span className={styles.auditFilterLabel}><LocalizedText>Event type</LocalizedText></span>
+              <SelectField<AuditEventFilter>
+                id="audit-event-filter"
+                value={auditFilter}
+                options={AUDIT_FILTER_OPTIONS}
+                onChange={setAuditFilter}
+                ariaLabel="Filter audit events"
+                variant="filter"
+                icon={<ListFilter size={16} aria-hidden="true" />}
+              />
+            </div>
+            <p className={styles.auditFilterSummary} aria-live="polite">
+              {filteredAuditEvents.length} <LocalizedText>of</LocalizedText> {snapshot!.auditEvents.length}{' '}
+              <LocalizedText>events shown</LocalizedText>
+            </p>
+          </div>
           <div className={styles.auditList}>
-            {[...snapshot!.auditEvents]
-              .sort((a, b) => b.dateTime.localeCompare(a.dateTime))
-              .map((event) => (
+            {filteredAuditEvents.length > 0 ? filteredAuditEvents.map((event) => (
               <article key={event.id}>
                 <span className={styles.auditDot} />
                 <div>
@@ -477,7 +509,13 @@ export function AdminPage() {
                   </small>
                 </div>
               </article>
-              ))}
+            )) : (
+              <div className={styles.auditEmptyState} role="status">
+                <History size={22} aria-hidden="true" />
+                <strong><LocalizedText>No events in this category</LocalizedText></strong>
+                <p><LocalizedText>Try another event type.</LocalizedText></p>
+              </div>
+            )}
           </div>
         </section>
       )}
