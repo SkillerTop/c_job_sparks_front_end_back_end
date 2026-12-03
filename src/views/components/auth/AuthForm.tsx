@@ -284,23 +284,29 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
               aria-live="polite"
             >
               <li
-                data-met={password.length >= minPasswordLength}
-                aria-label={localize(`${password.length >= minPasswordLength ? 'Met' : 'Not met'}: ${minPasswordLength} or more characters`)}
+                data-met={passwordCheck.checks.minimumLength}
+                aria-label={localize(`${passwordCheck.checks.minimumLength ? 'Met' : 'Not met'}: ${minPasswordLength} or more characters`)}
               >
                 <LocalizedText>10+ characters
               </LocalizedText></li>
               <li
-                data-met={/[a-z]/.test(password) && /[A-Z]/.test(password)}
-                aria-label={localize(`${/[a-z]/.test(password) && /[A-Z]/.test(password) ? 'Met' : 'Not met'}: upper and lowercase letters`)}
+                data-met={passwordCheck.checks.lowercase && passwordCheck.checks.uppercase}
+                aria-label={localize(`${passwordCheck.checks.lowercase && passwordCheck.checks.uppercase ? 'Met' : 'Not met'}: upper and lowercase letters`)}
               >
                 <LocalizedText>Upper &amp; lowercase
               </LocalizedText></li>
               <li
-                data-met={/\d/.test(password)}
-                aria-label={localize(`${/\d/.test(password) ? 'Met' : 'Not met'}: at least one number`)}
+                data-met={passwordCheck.checks.number}
+                aria-label={localize(`${passwordCheck.checks.number ? 'Met' : 'Not met'}: at least one number`)}
               >
                 <LocalizedText>At least one number
               </LocalizedText></li>
+              <li
+                data-met={passwordCheck.checks.nonWhitespace}
+                aria-label={localize(`${passwordCheck.checks.nonWhitespace ? 'Met' : 'Not met'}: at least one non-space character`)}
+              >
+                <LocalizedText>At least one non-space character</LocalizedText>
+              </li>
             </ul>
             <label className={authStyles.authField} htmlFor={confirmPasswordId}>
               <span><LocalizedText>Confirm password</LocalizedText></span>

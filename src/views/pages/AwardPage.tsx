@@ -19,6 +19,11 @@ import { gpmWhiteAwardQuota, isQualityGateActive } from '@/utils/sparkRules';
 import { quarterForDate, todayIso } from '@/utils/quarter';
 import styles from '@/views/styles/app.module.css';import { LocalizedText } from '@/views/components/common/LocalizedText';
 import { CategoryDetailsCard } from '@/views/components/common/CategoryDetailsCard';
+import {
+  ALL_DEPARTMENTS,
+  departmentsForRecipients,
+  filterRecipientsByDepartment,
+} from '@/utils/recipientDepartments';
 
 
 export function AwardPage() {
@@ -47,10 +52,12 @@ export function AwardPage() {
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [departmentId, setDepartmentId] = useState(ALL_DEPARTMENTS);
   useEffect(() => {
     setForm({ employeeId: '', sparkType: allowedTypes[0], category: '', description: '',
       fulfillmentContactId: '', radiantRewardKind: 'RadiantAcrylic', valuablePrizeDescription: '' });
     setErrors({});
+    setDepartmentId(ALL_DEPARTMENTS);
     setMessage((current) => current?.tone === 'success' ? current : null);
   }, [allowedTypes]);
   const categories = snapshot!.categories.filter(
@@ -65,6 +72,31 @@ export function AwardPage() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const selectedEmployee = snapshot!.employees.find((item) => item.id === form.employeeId);
   const eligibleEmployees = useAwardRecipients(snapshot!, currentUserId, activeRole);
+  const departments = useMemo(
+    () => departmentsForRecipients(snapshot!.departments, eligibleEmployees),
+    [eligibleEmployees, snapshot],
+  );
+  const visibleEmployees = useMemo(
+    () => filterRecipientsByDepartment(eligibleEmployees, departmentId),
+    [departmentId, eligibleEmployees],
+  );
+  useEffect(() => {
+    if (departmentId !== ALL_DEPARTMENTS && !departments.some((department) => department.id === departmentId))
+      setDepartmentId(ALL_DEPARTMENTS);
+  }, [departmentId, departments]);
+  useEffect(() => {
+    if (form.employeeId && !visibleEmployees.some((employee) => employee.id === form.employeeId))
+      setForm((current) => ({ ...current, employeeId: '' }));
+  }, [form.employeeId, visibleEmployees]);
+  const selectDepartment = (value: string) => {
+    setDepartmentId(value);
+    const filtered = filterRecipientsByDepartment(eligibleEmployees, value);
+    setForm((current) => current.employeeId && !filtered.some((employee) => employee.id === current.employeeId)
+      ? { ...current, employeeId: '' }
+      : current);
+    setErrors((current) => ({ ...current, employeeId: '' }));
+    setMessage((current) => current?.tone === 'success' ? current : null);
+  };
   const controlledCoordinatorCount =
     activeRole === 'GPM'
       ? selectGpmControlledCoordinators(snapshot!, currentUserId).length
@@ -191,6 +223,22 @@ export function AwardPage() {
           </div>
           <div className={styles.fieldGrid}>
             <label className={styles.formField}>
+              <span><LocalizedText>Department filter</LocalizedText></span>
+              <SelectField
+                value={departmentId}
+                onChange={selectDepartment}
+                options={[
+                  { value: ALL_DEPARTMENTS, label: 'All departments' },
+                  ...departments.map((department) => ({
+                    value: department.id,
+                    label: department.name,
+                  })),
+                ]}
+                ariaLabel="Filter award recipients by department"
+              />
+              <small><LocalizedText>Choose a department to narrow the recipient list.</LocalizedText></small>
+            </label>
+            <label className={styles.formField}>
               <span>
                 <LocalizedText>Employee </LocalizedText><b>*</b>
               </span>
@@ -199,7 +247,7 @@ export function AwardPage() {
                 onChange={(value) => update('employeeId', value)}
                 options={[
                   { value: '', label: 'Select employee' },
-                  ...eligibleEmployees.map((employee) => ({
+                  ...visibleEmployees.map((employee) => ({
                     value: employee.id,
                     label: `${employee.name} · ${employee.title}`,
                   })),
@@ -213,6 +261,9 @@ export function AwardPage() {
                 <small id="award-employee-error" className={styles.fieldError}>
                   {errors.employeeId}
                 </small>
+              )}
+              {!errors.employeeId && departmentId !== ALL_DEPARTMENTS && visibleEmployees.length === 0 && (
+                <small><LocalizedText>No eligible colleagues in this department.</LocalizedText></small>
               )}
             </label>
             <label className={styles.formField}>

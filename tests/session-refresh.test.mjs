@@ -83,7 +83,18 @@ test('multi-type Disenchant submits one atomic batch and reviews the combined va
 
 test('conversion amount keeps a temporary empty string while the user edits it', async () => {
   const source = await readFile(new URL('../src/views/pages/ConversionPage.tsx', import.meta.url), 'utf8');
+  const helper = await import('../src/utils/conversionAmount.ts');
+  assert.match(source, /useState\(''\)/);
+  assert.match(source, /setAmountInput\(''\)/);
   assert.match(source, /setAmountInput\(event\.target\.value\)/);
   assert.match(source, /normalizeConversionAmount\(current, rule\.ratio\)/);
   assert.doesNotMatch(source, /setAmount\(Number\(event\.target\.value\)\)/);
+  assert.equal(helper.normalizeConversionAmount('', 10), '');
+});
+
+test('Disenchant explains the Head review before the accounting handoff', async () => {
+  const source = await readFile(new URL('../src/views/pages/DisenchantPage.tsx', import.meta.url), 'utf8');
+  assert.match(source, /Head reviews accounting details/);
+  assert.match(source, /includes the request in the monthly report/);
+  assert.doesNotMatch(source, /<LocalizedText>Request enters accounting<\/LocalizedText>/);
 });

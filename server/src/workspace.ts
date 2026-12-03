@@ -279,6 +279,7 @@ export const buildWorkspace = async (
       : Promise.resolve([]),
     () => include('recognitions') ? rows<any>(db, `
       SELECT r.*, cv.name AS category, cv.amount, c.id AS category_id,
+             recipient.display_name AS recipient_name,
              CASE WHEN r.is_anonymous
                         AND r.nominator_employee_id<>$1
                         AND NOT ($2='Head' AND recipient.department_id=ANY($3::uuid[]))
@@ -453,6 +454,7 @@ export const buildWorkspace = async (
       id: row.id,
       senderId: row.visible_nominator_employee_id ?? 'anonymous',
       recipientId: row.recipient_employee_id,
+      recipientName: row.recipient_name,
       category: row.category,
       categoryId: row.category_id,
       amount: Number(row.amount),

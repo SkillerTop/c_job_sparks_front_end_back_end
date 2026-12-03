@@ -28,7 +28,7 @@ test('award form refreshes preserve a successful submission confirmation', async
   const preserveSuccessCalls = source.match(
     /setMessage\(\(current\) => current\?\.tone === 'success' \? current : null\)/g,
   ) ?? [];
-  assert.equal(preserveSuccessCalls.length, 3);
+  assert.equal(preserveSuccessCalls.length, 4);
   assert.doesNotMatch(source, /setMessage\(null\)/);
 });
 
@@ -47,13 +47,21 @@ test('Employee Recognition history is not role-limited', async () => {
   assert.match(source, /ownRecognitions\.length > 2/);
 });
 
-test('Peer Recognition uses one global recipient field without a department gate', async () => {
+test('Peer Recognition department filtering is optional and keeps one accessible recipient field', async () => {
   const page = await read('src/views/pages/RecognitionPage.tsx');
   const controller = await read('src/controllers/useRecognitionController.ts');
 
-  assert.doesNotMatch(page, /Recognition department|Choose a department/);
-  assert.doesNotMatch(controller, /activeDepartmentId|selectDepartment/);
+  assert.match(page, /ariaLabel="Filter recognition recipients by department"/);
+  assert.match(page, /value: 'All', label: 'All departments'/);
+  assert.match(controller, /selectDepartment/);
   assert.match(page, /ariaLabel="Recognition recipient"/);
+});
+
+test('Award a Spark exposes the same optional department filter', async () => {
+  const page = await read('src/views/pages/AwardPage.tsx');
+  assert.match(page, /ariaLabel="Filter award recipients by department"/);
+  assert.match(page, /value: ALL_DEPARTMENTS, label: 'All departments'/);
+  assert.match(page, /ariaLabel="Employee"/);
 });
 
 test('Achievements leaderboard filters and ranking states are keyboard and screen-reader exposed', async () => {
@@ -142,4 +150,11 @@ test('department memberships use a compact searchable disclosure with a fixed pr
   assert.match(source, /type="search"/);
   assert.match(source, /disabled=\{disabled \|\| primary\}/);
   assert.match(styles, /\.membershipOptions\s*\{[^}]*max-height:\s*11rem;/s);
+});
+
+test('theme toggle exposes one unambiguous action without a pressed-state contradiction', async () => {
+  const source = await read('src/views/components/layout/ThemeToggle.tsx');
+  assert.match(source, /t\('theme\.switch'/);
+  assert.doesNotMatch(source, /aria-pressed/);
+  assert.doesNotMatch(source, /theme\.darkLabel|theme\.lightLabel/);
 });

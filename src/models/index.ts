@@ -80,6 +80,7 @@ export interface PeerRecognition {
   id: string;
   senderId: string;
   recipientId: string;
+  recipientName: string;
   category: string;
   categoryId?: string;
   amount: number;

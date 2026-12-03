@@ -6,6 +6,11 @@ import { useRecognitionRecipients } from '@/controllers/useRecognitionRecipients
 import { recognitionQuota } from '@/utils/sparkRules';
 import { calculateBalances } from '@/utils/sparkRules';
 import { quarterForDate } from '@/utils/quarter';
+import {
+  ALL_DEPARTMENTS,
+  departmentsForRecipients,
+  filterRecipientsByDepartment,
+} from '@/utils/recipientDepartments';
 
 const emptyForm: RecognitionInput = {
   recipientId: '',
@@ -22,8 +27,25 @@ export function useRecognitionController() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [departmentId, setDepartmentId] = useState(ALL_DEPARTMENTS);
 
-  const recipients = useRecognitionRecipients(snapshot, currentUserId);
+  const allRecipients = useRecognitionRecipients(snapshot, currentUserId);
+  const departments = useMemo(
+    () => departmentsForRecipients(snapshot?.departments ?? [], allRecipients),
+    [allRecipients, snapshot?.departments],
+  );
+  const recipients = useMemo(
+    () => filterRecipientsByDepartment(allRecipients, departmentId),
+    [allRecipients, departmentId],
+  );
+  useEffect(() => {
+    if (departmentId !== ALL_DEPARTMENTS && !departments.some((department) => department.id === departmentId))
+      setDepartmentId(ALL_DEPARTMENTS);
+  }, [departmentId, departments]);
+  useEffect(() => {
+    if (form.recipientId && !recipients.some((recipient) => recipient.id === form.recipientId))
+      setForm((current) => ({ ...current, recipientId: '' }));
+  }, [form.recipientId, recipients]);
   const requestedRecipient = searchParams.get('recipient');
   useEffect(() => {
     if (!requestedRecipient || !recipients.some((employee) => employee.id === requestedRecipient)) return;
@@ -72,6 +94,16 @@ export function useRecognitionController() {
     setMessage(null);
   };
 
+  const selectDepartment = (value: string) => {
+    setDepartmentId(value);
+    const visibleRecipients = filterRecipientsByDepartment(allRecipients, value);
+    setForm((current) => current.recipientId && !visibleRecipients.some((item) => item.id === current.recipientId)
+      ? { ...current, recipientId: '' }
+      : current);
+    setErrors((current) => ({ ...current, recipientId: '' }));
+    setMessage(null);
+  };
+
   const submit = async () => {
     const nextErrors: Record<string, string> = {};
     if (!form.recipientId) nextErrors.recipientId = 'Choose a recipient.';
@@ -111,6 +143,9 @@ export function useRecognitionController() {
     submitting,
     message,
     recipients,
+    departments,
+    departmentId,
+    selectDepartment,
     ownRecognitions,
     quota,
     usedCount,

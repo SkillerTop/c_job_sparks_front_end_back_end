@@ -200,8 +200,8 @@ export function DisenchantPage() {
               <li>
                 <span>02</span>
                 <div>
-                  <strong><LocalizedText>Request enters accounting</LocalizedText></strong>
-                  <p><LocalizedText>Your Head sees the amount, rate and period.</LocalizedText></p>
+                  <strong><LocalizedText>Head reviews accounting details</LocalizedText></strong>
+                  <p><LocalizedText>Your Head reviews the amount, rate and period and includes the request in the monthly report.</LocalizedText></p>
                 </div>
               </li>
               <li>

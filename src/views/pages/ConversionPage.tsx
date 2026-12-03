@@ -19,7 +19,7 @@ export function ConversionPage() {
   const { snapshot, currentUserId, convert } = useSpark();
   const [from, setFrom] = useState<SparkType>('White');
   const rule = conversionRule(from, snapshot!.settings)!;
-  const [amountInput, setAmountInput] = useState(String(rule.ratio));
+  const [amountInput, setAmountInput] = useState('');
   const amount = parseConversionAmount(amountInput);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -35,7 +35,7 @@ export function ConversionPage() {
     const next = conversionRule(type, snapshot!.settings);
     if (!next) return;
     setFrom(type);
-    setAmountInput(String(next.ratio));
+    setAmountInput('');
     setMessage(null);
   };
   const confirm = async () => {

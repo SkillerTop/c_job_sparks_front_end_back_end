@@ -194,6 +194,8 @@ test('passwords use Argon2id and tokens are stored as digests', async () => {
   assert.deepEqual(validatePassword('Aa123456').issues, ['Use at least 10 characters.']);
   assert.deepEqual(validatePassword('Aa1234567').issues, ['Use at least 10 characters.']);
   assert.equal(validatePassword(password).valid, true);
+  assert.equal(validatePassword('Пароль2026').valid, true);
+  assert.ok(validatePassword('          ').issues.includes('Password cannot consist only of whitespace.'));
   const digest = await hashPassword(password);
   assert.match(digest, /^\$argon2id\$/);
   assert.equal(await verifyPassword(digest, password), true);

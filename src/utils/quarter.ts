@@ -19,7 +19,7 @@ export const quarterEndDate = (quarter: string) => {
 export const quarterEndLabel = (quarter: string) => {
   const date = quarterEndDate(quarter);
   return date
-    ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date)
+    ? new Intl.DateTimeFormat(getActiveLocale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date)
     : quarter;
 };
 
@@ -32,3 +32,5 @@ export const isValidIsoDate = (value: string) => {
   const date = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 };
+import { getActiveLocale } from '@/utils/locale';
+

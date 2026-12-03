@@ -4,6 +4,7 @@ import type {
   ShopLocation,
   ShopSort,
 } from '@/models/shop';
+import { getActiveLocale } from '@/utils/locale';
 
 export const SHOP_TEXT = {
   navigation: {
@@ -58,7 +59,7 @@ export const SHOP_TEXT = {
     continueShopping: 'Continue shopping',
     insufficientTitle: 'Not enough Sparks',
     insufficientDescription: (missing: number, sparkType: string) =>
-      `You need ${missing.toLocaleString('en-US')} more ${sparkType} ${missing === 1 ? 'Spark' : 'Sparks'}. Earn or convert Sparks to complete this purchase.`,
+      `You need ${missing.toLocaleString(getActiveLocale())} more ${sparkType} ${missing === 1 ? 'Spark' : 'Sparks'}. Earn or convert Sparks to complete this purchase.`,
     earnSparks: 'Go to My Sparks',
     serverCheck: 'The latest Spark price and your available balance are checked before charging.',
     atomicOperation: 'The Spark debit and purchase record are completed as one protected operation.',

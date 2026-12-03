@@ -374,6 +374,7 @@ const demoSparkService = {
       id: makeId('rec'),
       senderId,
       recipientId: input.recipientId,
+      recipientName: recipient.name,
       category: input.category,
       categoryId: recognitionCategory.id,
       amount: recognitionCategory.amount,

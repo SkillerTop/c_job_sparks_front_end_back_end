@@ -4,6 +4,7 @@ import { useTaskBoardController } from '@/controllers/useTaskBoardController';
 import type { TaskBoardApprovalSession, TaskBoardDraft, TaskBoardFilter, TaskBoardItem } from '@/models/taskBoard';
 import type { SparkPriceComponent, SpendableSparkType } from '@/models/shop';
 import { SPENDABLE_SPARK_TYPES } from '@/utils/shop';
+import { formatDate, formatDateTime } from '@/utils/formatters';
 import { EmptyState } from '@/views/components/common/EmptyState';
 import { Feedback } from '@/views/components/common/Feedback';
 import { LocalizedText } from '@/views/components/common/LocalizedText';
@@ -35,10 +36,8 @@ const eventLabel: Record<string, string> = {
   RewardCredited: 'Reward credited', Cancelled: 'Task cancelled', Deleted: 'Task deleted',
 };
 
-const displayDate = (value: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
-const displayDateTime = (value: string) => new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium', timeStyle: 'short',
-}).format(new Date(value));
+const displayDate = (value: string) => formatDate(value, { dateStyle: 'medium' });
+const displayDateTime = (value: string) => formatDateTime(value);
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'The operation could not be completed.';
 
 function TaskDialogSummary({

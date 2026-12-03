@@ -26,7 +26,7 @@ export function RecognitionPage() {
   const visibleRecognitions = historyExpanded
     ? controller.ownRecognitions
     : controller.ownRecognitions.slice(0, 2);
-  const name = (id: string) => snapshot!.employees.find((item) => item.id === id)?.name ?? 'Unknown';
+  const recipientName = (name?: string) => name?.trim() || localize('Unavailable employee');
   return (
     <PageTransition>
       <PageHeader
@@ -59,7 +59,23 @@ export function RecognitionPage() {
             <Feedback tone={controller.message.tone}>{controller.message.text}</Feedback>
           )}
           <div className={styles.fieldGrid}>
-            <label className={`${styles.formField} ${styles.fieldFull}`}>
+            <label className={styles.formField}>
+              <span><LocalizedText>Department filter</LocalizedText></span>
+              <SelectField
+                value={controller.departmentId}
+                onChange={controller.selectDepartment}
+                options={[
+                  { value: 'All', label: 'All departments' },
+                  ...controller.departments.map((department) => ({
+                    value: department.id,
+                    label: department.name,
+                  })),
+                ]}
+                ariaLabel="Filter recognition recipients by department"
+              />
+              <small><LocalizedText>Choose a department to narrow the recipient list.</LocalizedText></small>
+            </label>
+            <label className={styles.formField}>
               <span>
                 <LocalizedText>Recipient </LocalizedText><b aria-hidden="true">*</b>
               </span>
@@ -82,6 +98,9 @@ export function RecognitionPage() {
                 <small id="recipient-error" className={styles.fieldError}>
                   {controller.errors.recipientId}
                 </small>
+              )}
+              {!controller.errors.recipientId && controller.departmentId !== 'All' && controller.recipients.length === 0 && (
+                <small><LocalizedText>No eligible colleagues in this department.</LocalizedText></small>
               )}
             </label>
             <label className={`${styles.formField} ${styles.fieldFull}`}>
@@ -243,7 +262,7 @@ export function RecognitionPage() {
                 {visibleRecognitions.map((item) => (
                   <article key={item.id}>
                     <div>
-                      <strong>{name(item.recipientId)}</strong>
+                      <strong>{recipientName(item.recipientName)}</strong>
                       <p>
                         {item.category} · +{item.amount} White · {formatDate(item.createdAt)}
                       </p>

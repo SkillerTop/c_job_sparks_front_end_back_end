@@ -11,6 +11,11 @@ import { isValidIsoDate, quarterForDate, quarterOrder } from '../src/utils/quart
 import { parseCsv } from '../src/utils/parseCsv.ts';
 import { normalizeConversionAmount, parseConversionAmount } from '../src/utils/conversionAmount.ts';
 import { selectApprovalQueue, selectAwardTargets, selectPendingDepartmentDisenchantRequests, selectPendingRequests, selectTeamMembers } from '../src/models/selectors.ts';
+import {
+  ALL_DEPARTMENTS,
+  departmentsForRecipients,
+  filterRecipientsByDepartment,
+} from '../src/utils/recipientDepartments.ts';
 
 const ADMIN = 'emp-ida';
 const HEAD = 'emp-maya';
@@ -21,8 +26,25 @@ const snapshot = () => sparkService.getSnapshot();
 test('conversion amount input can be cleared before the next value is entered', () => {
   assert.equal(parseConversionAmount(''), 0);
   assert.equal(parseConversionAmount('10'), 10);
-  assert.equal(normalizeConversionAmount('', 5), '5');
+  assert.equal(normalizeConversionAmount('', 5), '');
   assert.equal(normalizeConversionAmount('010', 5), '10');
+});
+test('recipient department filters default to everyone and include secondary memberships', () => {
+  const departments = [
+    { id: 'dep-a', name: 'Alpha', headId: '', active: true },
+    { id: 'dep-b', name: 'Beta', headId: '', active: true },
+    { id: 'dep-c', name: 'Closed', headId: '', active: false },
+    { id: 'dep-d', name: 'Empty', headId: '', active: true },
+  ];
+  const recipients = [
+    { id: 'one', departmentId: 'dep-a', departmentIds: ['dep-a', 'dep-b'] },
+    { id: 'two', departmentId: 'dep-b', departmentIds: ['dep-b'] },
+    { id: 'three', departmentId: 'dep-c', departmentIds: ['dep-c'] },
+  ];
+  assert.deepEqual(filterRecipientsByDepartment(recipients, ALL_DEPARTMENTS), recipients);
+  assert.deepEqual(filterRecipientsByDepartment(recipients, 'dep-a').map((item) => item.id), ['one']);
+  assert.deepEqual(filterRecipientsByDepartment(recipients, 'dep-b').map((item) => item.id), ['one', 'two']);
+  assert.deepEqual(departmentsForRecipients(departments, recipients).map((item) => item.id), ['dep-a', 'dep-b']);
 });
 const award = (employeeId, sparkType, category) => ({ employeeId, sparkType, category, description: 'A verified contribution with measurable impact.' });
 const recognition = (recipientId = 'emp-nora') => ({ recipientId, category: RECOGNITION_CATEGORIES[0], description: 'Shared a useful engineering walkthrough.' });

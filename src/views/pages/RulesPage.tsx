@@ -473,7 +473,7 @@ export function RulesPage() {
             <Users size={20} />
           </div>
           <ul className={rulesStyles.rulesList}>
-            <li><LocalizedText>Peer Recognition recipient selection is company-wide and does not require choosing a department.</LocalizedText></li>
+            <li><LocalizedText>Peer Recognition recipient selection is company-wide. Department filters in Peer Recognition and Award a Spark only narrow eligible recipient lists; they do not change role permissions.</LocalizedText></li>
             <li>
               <LocalizedText>A Coordinator can award eligible colleagues from any of their departments; project and team membership are not required.
             </LocalizedText></li>

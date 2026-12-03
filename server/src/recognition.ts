@@ -225,6 +225,7 @@ export const createRecognition = async (
     id,
     senderId: principal.employeeId,
     recipientId: recipient.id,
+    recipientName: recipient.display_name,
     category: category.name,
     categoryId: category.category_id,
     amount: Number(category.amount),

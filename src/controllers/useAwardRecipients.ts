@@ -7,11 +7,11 @@ export interface AwardRecipientOption {
   id: string;
   name: string;
   title: string;
+  departmentId: string;
+  departmentIds?: string[];
 }
 
 interface EligibleRecipientResponse extends AwardRecipientOption {
-  departmentId: string;
-  departmentIds: string[];
   role: Role;
 }
 

@@ -412,9 +412,14 @@ if (!sourceDatabaseUrl) {
         description: 'Shared a reusable engineering walkthrough.',
       }, `recognition-${randomUUID()}`);
       assert.equal(response.statusCode, 201, response.body);
-      const recognition = response.json<{ id: string; status: string; amount: number }>();
+      const recognition = response.json<{ id: string; status: string; amount: number; recipientName: string }>();
       assert.equal(recognition.status, 'Pending');
       assert.equal(recognition.amount, 2);
+      const coordinator = await databasePool.query<{ display_name: string }>(
+        'SELECT display_name FROM app.employees WHERE id=$1',
+        [employeeIds.coordinator],
+      );
+      assert.equal(recognition.recipientName, coordinator.rows[0]!.display_name);
       assert.equal(await count(`SELECT count(*) FROM app.audit_events WHERE entity_type='Recognition' AND entity_id=$1`, [recognition.id]), 1);
       assert.equal(await count(`SELECT count(*) FROM app.outbox_events WHERE aggregate_type='Recognition' AND aggregate_id=$1`, [recognition.id]), 1);
       assert.equal(await count(`SELECT count(*) FROM app.notifications WHERE object_type='Recognition' AND object_id=$1`, [recognition.id]), 1);

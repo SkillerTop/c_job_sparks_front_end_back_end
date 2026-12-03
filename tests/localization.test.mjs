@@ -11,6 +11,13 @@ test('lazy interface dictionaries preserve the stable English key contract', asy
   const englishKeys = Object.keys(EN_TRANSLATIONS).sort();
   assert.deepEqual(Object.keys(UK_TRANSLATIONS).sort(), englishKeys);
   assert.deepEqual(Object.keys(RU_TRANSLATIONS).sort(), englishKeys);
+  const placeholders = (value) => [...value.matchAll(/\{[A-Za-z][A-Za-z0-9]*\}|%s|\{\{[^}]+\}\}/g)]
+    .map((match) => match[0])
+    .sort();
+  for (const key of englishKeys) {
+    assert.deepEqual(placeholders(UK_TRANSLATIONS[key]), placeholders(EN_TRANSLATIONS[key]), `UK placeholders: ${key}`);
+    assert.deepEqual(placeholders(RU_TRANSLATIONS[key]), placeholders(EN_TRANSLATIONS[key]), `RU placeholders: ${key}`);
+  }
   assert.equal(translate(UK_TRANSLATIONS, 'shell.forEmployee', { name: 'Olena' }), 'Для Olena');
   assert.equal(translate(RU_TRANSLATIONS, 'shell.forEmployee', { name: 'Alex' }), 'Для Alex');
 });
@@ -25,7 +32,7 @@ test('localizes interface copy into natural Ukrainian and Russian', () => {
 
 test('localizes the Achievements leaderboard controls and empty state', () => {
   assert.equal(localizeContent('uk', 'Your place in the team'), 'Ваше місце в команді');
-  assert.equal(localizeContent('ru', 'See top 10'), 'Показать Top 10');
+  assert.equal(localizeContent('ru', 'See top 10'), 'Показать топ-10');
   assert.equal(localizeContent('uk', 'No leaderboard data'), 'Немає даних рейтингу');
   assert.match(
     localizeContent('ru', 'Leaderboard score: White ×1, Yellow ×10, Blue ×100. Radiant Sparks are excluded.'),
@@ -43,9 +50,38 @@ test('uses correct plural forms for dynamic category counts', () => {
 });
 
 test('preserves interpolated business data and surrounding whitespace', () => {
-  assert.equal(localizeContent('uk', '  Awarded by Olena  '), '  Нагородив: Olena  ');
+  assert.equal(localizeContent('uk', '  Awarded by Olena  '), '  Автор нагороди: Olena  ');
   assert.equal(localizeContent('ru', 'Good morning, Alex.'), 'Доброе утро, Alex.');
   assert.equal(localizeContent('uk', 'Custom administrator text'), 'Custom administrator text');
+});
+
+test('preserves business meaning in critical transaction and approval copy', () => {
+  assert.equal(localizeContent('uk', 'Disenchant request was not found.'), 'Запит на розпилення Sparks не знайдено.');
+  assert.equal(localizeContent('ru', 'Transaction History'), 'История транзакций');
+  assert.equal(localizeContent('uk', 'Sort leaderboard by Spark value'), 'Сортувати рейтинг за кількістю Sparks');
+  assert.equal(localizeContent('ru', 'Approval pending'), 'Ожидает согласования');
+  assert.equal(localizeContent('uk', 'Quality Gate cancelled.'), 'Обмеження якості скасовано.');
+  assert.equal(localizeContent('ru', 'This Microsoft tenant is not allowed.'), 'Эта организация Microsoft не разрешена.');
+});
+
+test('localizes recently added server messages in both supported languages', () => {
+  const source = 'Use your available quarterly nomination before gifting personal White Sparks.';
+  assert.equal(
+    localizeContent('uk', source),
+    'Спочатку використайте доступну квартальну номінацію, а вже потім даруйте власні White Sparks.',
+  );
+  assert.equal(
+    localizeContent('ru', source),
+    'Сначала используйте доступную квартальную номинацию, а затем дарите личные White Sparks.',
+  );
+  assert.equal(
+    localizeContent('uk', 'Inactive employee records cannot be edited.'),
+    'Неактивні записи працівників не можна редагувати.',
+  );
+  assert.equal(
+    localizeContent('ru', 'Inactive employee records cannot be edited.'),
+    'Неактивные записи сотрудников нельзя редактировать.',
+  );
 });
 
 test('localizes Task Board rules into natural Ukrainian and Russian', () => {

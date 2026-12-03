@@ -24,6 +24,8 @@ test('email normalization and password rules are deterministic', () => {
   assert.deepEqual(validatePassword('Aa123456').issues, ['Use at least 10 characters.']);
   assert.deepEqual(validatePassword('Aa1234567').issues, ['Use at least 10 characters.']);
   assert.equal(validatePassword('Strong2026').valid, true);
+  assert.equal(validatePassword('Пароль2026').valid, true);
+  assert.ok(validatePassword('          ').issues.includes('Password cannot consist only of whitespace.'));
   assert.equal(validatePassword(`Aa1${'x'.repeat(126)}`).valid, false);
 });
 

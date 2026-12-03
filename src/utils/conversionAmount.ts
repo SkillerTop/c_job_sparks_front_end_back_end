@@ -5,7 +5,7 @@ export const parseConversionAmount = (value: string) => {
 };
 
 export const normalizeConversionAmount = (value: string, fallback: number) => {
-  if (!value.trim()) return String(fallback);
+  if (!value.trim()) return '';
   const parsed = Number(value);
   return Number.isFinite(parsed) ? String(parsed) : String(fallback);
 };

@@ -13,7 +13,6 @@ export function ThemeToggle({ variant = 'toolbar' }: { variant?: 'toolbar' | 'me
       className={variant === 'menu' ? styles.themeToggleMenu : `${styles.iconButton} ${styles.themeToggle}`}
       onClick={toggleTheme}
       aria-label={t('theme.switch', { theme: t(dark ? 'theme.light' : 'theme.dark') })}
-      aria-pressed={dark}
       title={t('theme.switch', { theme: t(dark ? 'theme.light' : 'theme.dark') })}
     >
       <span
@@ -24,7 +23,7 @@ export function ThemeToggle({ variant = 'toolbar' }: { variant?: 'toolbar' | 'me
         {dark ? <Moon size={18} /> : <Sun size={18} />}
       </span>
       <span className={variant === 'menu' ? styles.themeMenuLabel : styles.themeLabel}>
-        {t(dark ? 'theme.darkLabel' : 'theme.lightLabel')}
+        {t('theme.switch', { theme: t(dark ? 'theme.light' : 'theme.dark') })}
       </span>
     </button>
   );
