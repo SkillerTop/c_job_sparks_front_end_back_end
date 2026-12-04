@@ -1835,6 +1835,10 @@
   display: grid;
   gap: 0.9rem;
 }
+.alignedFieldGrid > .formField {
+  width: 100%;
+  align-self: start;
+}
 .settingsSection {
   display: grid;
   gap: 0.85rem;

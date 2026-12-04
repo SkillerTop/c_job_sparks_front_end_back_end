@@ -190,8 +190,7 @@ export function RulesPage() {
             <div>
               <dt><LocalizedText>GPM</LocalizedText></dt>
               <dd>
-                <LocalizedText>Company-wide team view and White/Yellow award requests. GPM White allocation is based on active
-                Coordinators and registrars under their control. GPMs can also review company achievements and browse the Reward Shop in view-only mode.
+                <LocalizedText>Company-wide team view and White/Yellow award requests. GPMs can also review company achievements and browse the Reward Shop in view-only mode.
               </LocalizedText></dd>
             </div>
             <div>
@@ -388,14 +387,10 @@ export function RulesPage() {
             </LocalizedText></li>
             <li><LocalizedText>Yellow requests require a specific achievement description before they can be submitted.</LocalizedText></li>
             <li>
-              <LocalizedText>A GPM may request White awards: 1 for 1–3 active Coordinators or registrars under their control, 2
-              for 4–6, and one additional White for each next group of 3.
-            </LocalizedText></li>
-            <li>
               <LocalizedText>Blue is awarded only by a Head. The same category cannot repeat for one employee during its
               configured quarterly, yearly or one-time period.
             </LocalizedText></li>
-            <li><LocalizedText>Employee of the Year has an annual department quota of floor(active employees ÷ 10).</LocalizedText></li>
+            <li><LocalizedText>Employee of the Year has one annual department award for each complete group of 10 active employees.</LocalizedText></li>
           </ul>
           <div className={rulesStyles.rulesNote}>
             <strong><LocalizedText>Radiant has no fixed categories.</LocalizedText></strong> <LocalizedText>Top Management chooses an employee, enters a required
@@ -457,6 +452,7 @@ export function RulesPage() {
               <LocalizedText>An active Quality Gate blocks all positive White sources during its stated dates: KPI, Personal
               Cards, Peer Recognition, direct/manual awards and adjustments.
             </LocalizedText></li>
+            <li><LocalizedText>New Quality Gates run from today through the end of the current quarter by default. A Head can change the dates before saving or cancel an active gate.</LocalizedText></li>
             <li><LocalizedText>Yellow, Blue and Radiant awards are not blocked by a Quality Gate.</LocalizedText></li>
             <li><LocalizedText>Every balance-changing operation creates a read-only Ledger entry.</LocalizedText></li>
             <li><LocalizedText>Achievements remain visible after Sparks are converted or disenchanted.</LocalizedText></li>
@@ -479,7 +475,6 @@ export function RulesPage() {
             </LocalizedText></li>
             <li><LocalizedText>A GPM can award any active Employee or Coordinator across the company; project and department membership are not required.</LocalizedText></li>
             <li><LocalizedText>A Head works with their own department and can see the balances needed for management.</LocalizedText></li>
-            <li><LocalizedText>GPM team cards keep colleague balances private.</LocalizedText></li>
           </ul>
         </section>
       </div>

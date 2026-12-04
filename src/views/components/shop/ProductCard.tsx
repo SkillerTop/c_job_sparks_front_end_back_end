@@ -1,4 +1,4 @@
-import { Check, Clock3, Eye, LockKeyhole, ShoppingBag } from 'lucide-react';
+import { Check, Clock3, Eye, ShoppingBag } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { SHOP_CATEGORIES } from '@/constants/shop';
@@ -148,7 +148,7 @@ export function ProductCard({
           ) : action === 'soon' ? (
             <Clock3 size={16} aria-hidden="true" />
           ) : action === 'sold-out' ? (
-            <LockKeyhole size={16} aria-hidden="true" />
+            <Clock3 size={16} aria-hidden="true" />
           ) : action === 'buy' ? (
             <ShoppingBag size={16} aria-hidden="true" />
           ) : (

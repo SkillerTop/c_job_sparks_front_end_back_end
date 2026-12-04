@@ -14,14 +14,13 @@ import type {
 import type { ShopSparkTransaction, SpendableSparkBalances } from '@/models/shop';
 import { apiSparkService } from '@/services/apiSparkService';
 import { isApiMode } from '@/services/apiClient';
-import { selectAwardTargets, selectGpmControlledCoordinators } from '@/models/selectors';
+import { selectAwardTargets } from '@/models/selectors';
 import {
   calculateBalances,
   conversionRule,
   isQualityGateActive,
   kpiReward,
   evaluationReward,
-  gpmWhiteAwardQuota,
   performanceThresholdValidationIssue,
   recognitionQuota,
 } from '@/utils/sparkRules';
@@ -577,24 +576,6 @@ const demoSparkService = {
       const employee = database.employees.find((item) => item.id === input.employeeId);
       if (employee?.hasCoordinationExperience)
         throw new Error('This employee already has coordination experience.');
-    }
-    if (role === 'GPM' && input.sparkType === 'White') {
-      const controlledCount = selectGpmControlledCoordinators(database, actorId).length;
-      const quota = gpmWhiteAwardQuota(
-        controlledCount,
-        database.settings.coordinatorTeamMultiplier,
-      );
-      const used = database.awardRequests.filter(
-        (request) =>
-          request.awardedBy === actorId &&
-          request.sparkType === 'White' &&
-          request.status !== 'Rejected' &&
-          quarterForDate(request.createdAt) === database.settings.currentQuarter,
-      ).length;
-      if (used >= quota)
-        throw new Error(
-          `Your GPM White award allocation is used or reserved (${used}/${quota}) for this quarter.`,
-        );
     }
     const pending = role === 'Coordinator' || role === 'GPM';
     if (input.sparkType === 'Yellow') validateDirectYellow(input.employeeId, amount, category);

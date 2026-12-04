@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { AuthenticatedPrincipal, Role, SparkType } from './domain.js';
-import { allowedAwardTypes, gpmWhiteQuota, peerRecognitionQuota, quarterForDate } from './domain.js';
+import { allowedAwardTypes, peerRecognitionQuota, quarterForDate } from './domain.js';
 import { badRequest, conflict, forbidden, notFound } from './errors.js';
 import { effectiveRuleSet } from './economy.js';
 import { postLedgerOperation } from './ledger.js';
@@ -528,23 +528,6 @@ export const createAward = async (
     if (Number(reserved.total) + amount > Number(rules.yellow_quarterly_limit))
       throw conflict('QUOTA_EXHAUSTED', 'The recipient Yellow quota is used or reserved.');
   }
-  if (principal.role === 'GPM' && sparkType === 'White') {
-    const coordinators = await one<{ count: string | number }>(
-      db,
-      `SELECT count(DISTINCT coordinator_employee_id) AS count FROM app.project_teams
-        WHERE gpm_employee_id=$1 AND is_active AND coordinator_employee_id IS NOT NULL`,
-      [principal.employeeId],
-    );
-    const capacity = gpmWhiteQuota(Number(coordinators.count), Number(rules.coordinator_team_multiplier));
-    const used = await one<{ count: string | number }>(
-      db,
-      `SELECT COALESCE(sum(amount),0) AS count FROM app.quota_reservations
-        WHERE owner_employee_id=$1 AND spark_type='White' AND period_start=$2
-          AND status IN ('Reserved','Consumed')`,
-      [principal.employeeId, period.start],
-    );
-    if (Number(used.count) >= capacity) throw conflict('QUOTA_EXHAUSTED', 'Your GPM White quota is used or reserved.');
-  }
   if (direct && sparkType === 'White' && (await activeQualityGate(db, recipient.id)))
     throw conflict('QUALITY_GATE_ACTIVE', 'White credit is blocked by an active Quality Gate.');
   const id = randomUUID();
@@ -666,7 +649,6 @@ export const decideAward = async (
     status: string;
     recipient_employee_id: string;
     recipient_department_id: string;
-    requested_by_employee_id: string;
     category_version_id: string | null;
     spark_type: SparkType;
     spark_amount: string | number;
@@ -693,26 +675,13 @@ export const decideAward = async (
     const reservation = await one<{ owner_employee_id: string; period_start: string; amount: string | number }>(db,
       `SELECT owner_employee_id,period_start,amount FROM app.quota_reservations
         WHERE subject_type='Award' AND subject_id=$1 AND status='Reserved' FOR UPDATE`, [awardId]);
-    const currentRules = await effectiveRuleSet(db);
     if (award.spark_type === 'Yellow') {
+      const currentRules = await effectiveRuleSet(db);
       const usage = await one<{ total: string | number }>(db, `SELECT COALESCE(sum(amount),0) AS total
         FROM app.quota_reservations WHERE owner_employee_id=$1 AND spark_type='Yellow' AND period_start=$2
           AND status IN ('Reserved','Consumed')`, [reservation.owner_employee_id, reservation.period_start]);
       if (Number(usage.total) > Number(currentRules.yellow_quarterly_limit))
         throw conflict('QUOTA_EXHAUSTED', 'The current Yellow quota no longer permits this approval.');
-    }
-    if (award.spark_type === 'White') {
-      const requester = await employeeWithRole(db, award.requested_by_employee_id);
-      if (requester.role === 'GPM') {
-        const coordinators = await one<{ count: string | number }>(db, `SELECT count(DISTINCT coordinator_employee_id) AS count
-          FROM app.project_teams WHERE gpm_employee_id=$1 AND is_active AND coordinator_employee_id IS NOT NULL`, [requester.id]);
-        const capacity = gpmWhiteQuota(Number(coordinators.count), Number(currentRules.coordinator_team_multiplier));
-        const usage = await one<{ total: string | number }>(db, `SELECT COALESCE(sum(amount),0) AS total
-          FROM app.quota_reservations WHERE owner_employee_id=$1 AND spark_type='White' AND period_start=$2
-            AND status IN ('Reserved','Consumed')`, [reservation.owner_employee_id, reservation.period_start]);
-        if (Number(usage.total) > capacity)
-          throw conflict('QUOTA_EXHAUSTED', 'The current GPM White quota no longer permits this approval.');
-      }
     }
     if (award.spark_type === 'White') {
       const gate = await activeQualityGate(db, award.recipient_employee_id);

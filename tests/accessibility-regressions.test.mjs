@@ -64,6 +64,17 @@ test('Award a Spark exposes the same optional department filter', async () => {
   assert.match(page, /ariaLabel="Employee"/);
 });
 
+test('Award and Peer Recognition field rows align controls with optional helper text', async () => {
+  const [awardPage, recognitionPage, styles] = await Promise.all([
+    read('src/views/pages/AwardPage.tsx'),
+    read('src/views/pages/RecognitionPage.tsx'),
+    read('src/views/styles/app.module.css'),
+  ]);
+  assert.match(awardPage, /styles\.fieldGrid} \$\{styles\.alignedFieldGrid/);
+  assert.match(recognitionPage, /styles\.fieldGrid} \$\{styles\.alignedFieldGrid/);
+  assert.match(styles, /\.alignedFieldGrid > \.formField\s*\{[^}]*align-self:\s*start;/s);
+});
+
 test('Achievements leaderboard filters and ranking states are keyboard and screen-reader exposed', async () => {
   const page = await read('src/views/pages/AchievementsPage.tsx');
   const component = await read('src/views/components/achievements/LeaderboardCard.tsx');

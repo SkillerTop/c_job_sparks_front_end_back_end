@@ -12,10 +12,9 @@ import { useSpark } from '@/controllers/SparkContext';
 import { useAwardRecipients } from '@/controllers/useAwardRecipients';
 import { useUserPreferences } from '@/controllers/UserPreferencesContext';
 import type { AwardInput, SparkType } from '@/models';
-import { selectGpmControlledCoordinators } from '@/models/selectors';
 import { focusFirstInvalid } from '@/utils/accessibility';
 import { formatDate } from '@/utils/formatters';
-import { gpmWhiteAwardQuota, isQualityGateActive } from '@/utils/sparkRules';
+import { isQualityGateActive } from '@/utils/sparkRules';
 import { quarterForDate, todayIso } from '@/utils/quarter';
 import styles from '@/views/styles/app.module.css';import { LocalizedText } from '@/views/components/common/LocalizedText';
 import { CategoryDetailsCard } from '@/views/components/common/CategoryDetailsCard';
@@ -97,21 +96,6 @@ export function AwardPage() {
     setErrors((current) => ({ ...current, employeeId: '' }));
     setMessage((current) => current?.tone === 'success' ? current : null);
   };
-  const controlledCoordinatorCount =
-    activeRole === 'GPM'
-      ? selectGpmControlledCoordinators(snapshot!, currentUserId).length
-      : 0;
-  const whiteQuota = gpmWhiteAwardQuota(
-    controlledCoordinatorCount,
-    snapshot!.settings.coordinatorTeamMultiplier,
-  );
-  const usedWhiteQuota = snapshot!.awardRequests.filter(
-    (request) =>
-      request.awardedBy === currentUserId &&
-      request.sparkType === 'White' &&
-      request.status !== 'Rejected' &&
-      quarterForDate(request.createdAt) === snapshot!.settings.currentQuarter,
-  ).length;
   const directYellow = useMemo(
     () =>
       snapshot!.transactions
@@ -202,7 +186,7 @@ export function AwardPage() {
         description={activeRole === 'Coordinator'
             ? 'Yellow awards are available for eligible colleagues in your departments and are submitted to the recipient’s Head.'
             : activeRole === 'GPM'
-              ? 'White and Yellow awards are available for eligible colleagues across the company and are submitted to the recipient’s Head. White allocation is based on the Coordinators and registrars under your control.'
+              ? 'White and Yellow awards are available for eligible colleagues across the company and are submitted to the recipient’s Head.'
             : 'Direct awards create an immediate, permanent transaction and achievement record.'}
       />
       {message && <Feedback tone={message.tone}>{message.text}</Feedback>}
@@ -221,7 +205,7 @@ export function AwardPage() {
               </LocalizedText></p>
             </div>
           </div>
-          <div className={styles.fieldGrid}>
+          <div className={`${styles.fieldGrid} ${styles.alignedFieldGrid}`}>
             <label className={styles.formField}>
               <span><LocalizedText>Department filter</LocalizedText></span>
               <SelectField
@@ -507,35 +491,6 @@ export function AwardPage() {
                 <LocalizedText>Awards that would cross the limit are blocked entirely; amounts are never reduced
                 automatically.
               </LocalizedText></p>
-            </section>
-          )}
-          {activeRole === 'GPM' && form.sparkType === 'White' && (
-            <section className={styles.panel}>
-              <div className={styles.panelHeader}>
-                <div>
-                  <p className={styles.eyebrow}><LocalizedText>Quarterly allocation</LocalizedText></p>
-                  <h2><LocalizedText>GPM White awards</LocalizedText></h2>
-                </div>
-                <AlertTriangle size={19} />
-              </div>
-              <div className={styles.limitLine}>
-                <div>
-                  <span><LocalizedText>Awarded or reserved</LocalizedText></span>
-                  <strong>
-                    {usedWhiteQuota} / {whiteQuota}
-                  </strong>
-                </div>
-                <div className={styles.progressTrack}>
-                  <span
-                    style={{
-                      width: `${Math.min(100, whiteQuota ? (usedWhiteQuota / whiteQuota) * 100 : 100)}%`,
-                    }}
-                  />
-                </div>
-              </div>
-              <p className={styles.mutedCopy}>
-                <LocalizedText>{`${controlledCoordinatorCount} active ${controlledCoordinatorCount === 1 ? 'Coordinator or registrar' : 'Coordinators or registrars'} under your control. One White award is available for every group of up to ${snapshot!.settings.coordinatorTeamMultiplier}.`}</LocalizedText>
-              </p>
             </section>
           )}
         </aside>

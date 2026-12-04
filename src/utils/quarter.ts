@@ -27,6 +27,16 @@ export const todayIso = () => {
   return new Date().toISOString().slice(0, 10);
 };
 
+export const quarterEndIso = (value: string | Date) => {
+  const date = value instanceof Date ? value : new Date(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Date(Date.UTC(
+    date.getUTCFullYear(),
+    Math.floor(date.getUTCMonth() / 3) * 3 + 3,
+    0,
+  )).toISOString().slice(0, 10);
+};
+
 export const isValidIsoDate = (value: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);

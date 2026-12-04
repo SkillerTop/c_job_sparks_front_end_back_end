@@ -83,11 +83,6 @@ export const peerRecognitionQuota = (
     ? Math.floor(sharedWorkedColleagueCount / Math.max(1, coordinatorTeamMultiplier))
     : 0);
 
-export const gpmWhiteQuota = (controlledCoordinatorCount: number, coordinatorTeamMultiplier: number) =>
-  controlledCoordinatorCount > 0
-    ? Math.ceil(controlledCoordinatorCount / Math.max(1, coordinatorTeamMultiplier))
-    : 0;
-
 export const validateRuleSet = (rules: EffectiveRuleSet) => {
   const positiveIntegers = [
     rules.whiteToYellow,

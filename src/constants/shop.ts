@@ -75,7 +75,7 @@ export const SHOP_TEXT = {
     use: 'Use',
     activate: 'Activate',
     activated: 'Activated',
-    soldOut: 'Sold out',
+    soldOut: 'Pre-order',
     soon: 'Coming soon',
     processing: 'Processing…',
   },

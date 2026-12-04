@@ -7,7 +7,7 @@ import {
   selectAuthoritativeBalances,
   selectAuthoritativeLifetimeEarnings,
 } from '../src/utils/personalBalances.ts';
-import { isValidIsoDate, quarterForDate, quarterOrder } from '../src/utils/quarter.ts';
+import { isValidIsoDate, quarterEndIso, quarterForDate, quarterOrder } from '../src/utils/quarter.ts';
 import { parseCsv } from '../src/utils/parseCsv.ts';
 import { normalizeConversionAmount, parseConversionAmount } from '../src/utils/conversionAmount.ts';
 import { selectApprovalQueue, selectAwardTargets, selectPendingDepartmentDisenchantRequests, selectPendingRequests, selectTeamMembers } from '../src/models/selectors.ts';
@@ -560,19 +560,20 @@ test('Coordinator awards stay department-scoped while GPM awards are company-wid
   );
   assert.equal(result.request.status, 'Pending');
 });
-test('GPM can request White awards using the controlled Coordinator quota', async () => {
+test('GPM White award requests are not limited by controlled Coordinator count', async () => {
   const first = await sparkService.createAward('emp-elena', 'GPM', award('emp-alex', 'White', RECOGNITION_CATEGORIES[0]));
   assert.equal(first.request.status, 'Pending');
   const approvalItem = selectApprovalQueue(first.snapshot, HEAD).find((item) => item.id === first.request.id);
   assert.equal(approvalItem?.kind, 'Award');
   assert.equal(approvalItem?.sparkType, 'White');
-  await assert.rejects(
-    sparkService.createAward('emp-elena', 'GPM', award('emp-nora', 'White', RECOGNITION_CATEGORIES[1])),
-    /allocation is used or reserved \(1\/1\)/,
-  );
-  await sparkService.reviewAward(first.request.id, 'Rejected', 'Use a stronger example.', HEAD);
-  const released = await sparkService.createAward('emp-elena', 'GPM', award('emp-nora', 'White', RECOGNITION_CATEGORIES[1]));
-  assert.equal(released.request.status, 'Pending');
+  const second = await sparkService.createAward('emp-elena', 'GPM', award('emp-nora', 'White', RECOGNITION_CATEGORIES[1]));
+  assert.equal(second.request.status, 'Pending');
+});
+
+test('Quality Gate defaults can cover the remainder of the selected quarter', () => {
+  assert.equal(quarterEndIso('2026-01-01'), '2026-03-31');
+  assert.equal(quarterEndIso('2026-08-31'), '2026-09-30');
+  assert.equal(quarterEndIso('2026-12-04'), '2026-12-31');
 });
 test('First acting-lead award rejects prior coordination experience', async () => {
   const employee = await addEmployee({ hasCoordinationExperience: true });

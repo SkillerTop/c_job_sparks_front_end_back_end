@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SHOP_CATEGORIES } from '../src/constants/shop.ts';
+import { SHOP_CATEGORIES, SHOP_TEXT } from '../src/constants/shop.ts';
 import { demoShopService } from '../src/services/demoShopService.ts';
 import { ShopServiceError } from '../src/services/shopErrors.ts';
+import { getProductAction } from '../src/utils/shop.ts';
 import { readShopLocation, writeShopLocation } from '../src/utils/shopLocation.ts';
 
 const productCategories = ['Merch', 'Subscription', 'Certificate', 'Tool', 'Service', 'Other'];
@@ -17,6 +18,13 @@ test('the shop exposes only the configured product categories', async () => {
   const snapshot = await demoShopService.getSnapshot(employee);
   assert.ok(snapshot.products.length > 0);
   assert.ok(snapshot.products.every((product) => productCategories.includes(product.category)));
+});
+
+test('zero-stock products use the pre-order label without bypassing stock protection', async () => {
+  assert.equal(SHOP_TEXT.actions.soldOut, 'Pre-order');
+  const snapshot = await demoShopService.getSnapshot(employee);
+  const zeroStockProduct = { ...snapshot.products[0], stock: 0 };
+  assert.equal(getProductAction(zeroStockProduct, snapshot.balances, snapshot.inventory), 'sold-out');
 });
 
 const values = new Map();

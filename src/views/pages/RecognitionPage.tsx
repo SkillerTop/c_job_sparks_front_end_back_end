@@ -58,7 +58,7 @@ export function RecognitionPage() {
           {controller.message && (
             <Feedback tone={controller.message.tone}>{controller.message.text}</Feedback>
           )}
-          <div className={styles.fieldGrid}>
+          <div className={`${styles.fieldGrid} ${styles.alignedFieldGrid}`}>
             <label className={styles.formField}>
               <span><LocalizedText>Department filter</LocalizedText></span>
               <SelectField

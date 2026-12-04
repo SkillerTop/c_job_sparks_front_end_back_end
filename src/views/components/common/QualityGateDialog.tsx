@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import type { Employee, QualityGate, QualityGateInput } from '@/models';
-import { todayIso } from '@/utils/quarter';
+import { quarterEndIso, todayIso } from '@/utils/quarter';
 import { formatDate } from '@/utils/formatters';
 import { Modal } from './Modal';
 import { Feedback } from './Feedback';
@@ -21,9 +21,10 @@ export function QualityGateDialog({
   onConfirm: (input?: QualityGateInput) => Promise<void>;
 }) {
   const { localize } = useUserPreferences();
+  const defaultStartDate = todayIso();
   const [input, setInput] = useState<QualityGateInput>({
-    startDate: todayIso(),
-    endDate: todayIso(),
+    startDate: defaultStartDate,
+    endDate: quarterEndIso(defaultStartDate),
     reason: '',
   });
   const [processing, setProcessing] = useState(false);
@@ -83,7 +84,7 @@ export function QualityGateDialog({
                   setInput((current) => ({
                     ...current,
                     startDate,
-                    endDate: current.endDate < startDate ? startDate : current.endDate,
+                    endDate: quarterEndIso(startDate),
                   }));
                 }}
               />

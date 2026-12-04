@@ -150,8 +150,5 @@ export const recognitionQuota = (
   );
 };
 
-export const gpmWhiteAwardQuota = (controlledCoordinatorCount: number, multiplier: number) =>
-  controlledCoordinatorCount > 0 ? Math.ceil(controlledCoordinatorCount / multiplier) : 0;
-
 export const formatMoney = (value: number, currency: string) =>
   new Intl.NumberFormat(getActiveLocale(), { style: 'currency', currency, maximumFractionDigits: 2 }).format(value);

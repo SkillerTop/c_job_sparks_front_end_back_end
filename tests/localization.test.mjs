@@ -102,3 +102,14 @@ test('localizes Task Board rules into natural Ukrainian and Russian', () => {
     /обоих этапов согласования/,
   );
 });
+
+test('localizes the revised Rules and pre-order copy without the retired GPM quota wording', () => {
+  const employeeOfYear = 'Employee of the Year has one annual department award for each complete group of 10 active employees.';
+  const gateDefault = 'New Quality Gates run from today through the end of the current quarter by default. A Head can change the dates before saving or cancel an active gate.';
+  assert.match(localizeContent('uk', employeeOfYear), /повну групу з 10 активних працівників/);
+  assert.match(localizeContent('ru', employeeOfYear), /полную группу из 10 активных сотрудников/);
+  assert.match(localizeContent('uk', gateDefault), /до кінця поточного кварталу/);
+  assert.match(localizeContent('ru', gateDefault), /до конца текущего квартала/);
+  assert.equal(localizeContent('uk', 'Pre-order'), 'Передзамовлення');
+  assert.equal(localizeContent('ru', 'Pre-order'), 'Предзаказ');
+});

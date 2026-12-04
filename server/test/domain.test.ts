@@ -8,7 +8,6 @@ import {
   canViewShop,
   hasFullPersonalLedger,
   conversionFor,
-  gpmWhiteQuota,
   peerRecognitionQuota,
   quarterBounds,
   quarterForDate,
@@ -90,8 +89,6 @@ test('conversion applies a fee per output bundle', () => {
 test('quota formulas preserve the frontend business contract', () => {
   assert.equal(peerRecognitionQuota('Employee', 3, 100, 5), 3);
   assert.equal(peerRecognitionQuota('Coordinator', 3, 12, 5), 5);
-  assert.equal(gpmWhiteQuota(0, 5), 0);
-  assert.equal(gpmWhiteQuota(11, 5), 3);
 });
 
 test('roles determine award type on the server', () => {
