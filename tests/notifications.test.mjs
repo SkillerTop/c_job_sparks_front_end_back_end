@@ -7,19 +7,29 @@ const source = readFileSync(fileURLToPath(new URL('../src/views/components/layou
 const profileModel = readFileSync(fileURLToPath(new URL('../src/models/profile.ts', import.meta.url)), 'utf8');
 const profileConstants = readFileSync(fileURLToPath(new URL('../src/constants/profile.ts', import.meta.url)), 'utf8');
 const taskBoardBackend = readFileSync(fileURLToPath(new URL('../server/src/task-board.ts', import.meta.url)), 'utf8');
+const notificationController = readFileSync(fileURLToPath(new URL('../src/controllers/useNotificationsController.ts', import.meta.url)), 'utf8');
+const notificationService = readFileSync(fileURLToPath(new URL('../src/services/notificationService.ts', import.meta.url)), 'utf8');
+const routes = readFileSync(fileURLToPath(new URL('../server/src/routes.ts', import.meta.url)), 'utf8');
 
 test('the notification indicator counts only unread notifications', () => {
   assert.match(source, /const notificationCount = notifications\.unread/);
   assert.doesNotMatch(source, /notificationCount = pending \+ notifications\.unread/);
 });
 
-test('viewed notifications remain readable until the panel closes and then disappear', () => {
-  assert.match(source, /unreadNotifications = useMemo[\s\S]+!item\.read_at/);
+test('viewed notifications remain available in the paginated notification history', () => {
+  assert.doesNotMatch(source, /notifications\.items\.filter\(\(item\) => !item\.read_at\)/);
+  assert.match(source, /const notificationHistory = notifications\.items/);
   assert.match(source, /const openNotifications = \(\) => \{[\s\S]+setNotificationsOpen\(true\);[\s\S]+notifications\.reload\(\)/);
   assert.match(source, /onClick=\{openNotifications\}/);
   assert.match(source, /const closeNotifications = \(\) => \{[\s\S]+setNotificationsOpen\(false\);[\s\S]+notifications\.markAllRead\(\)/);
-  assert.match(source, /unreadNotifications\.map/);
+  assert.match(source, /notificationHistory\.map/);
+  assert.match(source, /formatDateTime\(item\.created_at\)/);
+  assert.match(source, /notifications\.hasNext/);
+  assert.match(source, /notifications\.loadMore\(\)/);
   assert.match(source, /onClose=\{closeNotifications\}/);
+  assert.match(notificationService, /cursor\?: string \| null/);
+  assert.match(notificationController, /knownIds/);
+  assert.match(routes, /count\(\*\) FILTER \(WHERE read_at IS NULL\)::int AS unread/);
 });
 
 test('Task Board creation notifications have a saved user preference and server-side opt-out', () => {

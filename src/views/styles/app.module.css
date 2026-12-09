@@ -1625,6 +1625,37 @@
   margin-top: 0.24rem;
   color: var(--danger);
 }
+.notificationHistoryItem[data-read='true'] {
+  opacity: 0.72;
+}
+.requestList .notificationTimestamp {
+  display: block;
+  margin-top: 0.24rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.notificationHistoryActions {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.85rem;
+}
+.notificationHistoryActions .secondaryButton {
+  width: auto;
+}
+.notificationLoadError {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.8rem 0;
+}
+.notificationLoadError p,
+.notificationLoading {
+  margin: 0;
+  color: var(--muted);
+}
+.notificationLoadError .secondaryButton {
+  width: fit-content;
+}
 .panelLink {
   width: 100%;
   justify-content: center;

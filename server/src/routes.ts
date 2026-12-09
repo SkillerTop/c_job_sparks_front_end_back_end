@@ -1325,20 +1325,27 @@ export const registerRoutes = async (
     protectedApp.get('/api/v1/me/notifications', async (request) => {
       const principal = principalOf(request);
       const query = pagination(request);
-      const preferences = await maybeOne<{ language: NotificationLanguage }>(app.db,
-        `SELECT CASE WHEN language IN ('uk','ru') THEN language ELSE 'en' END AS language
-           FROM app.user_preferences WHERE user_id=$1`, [principal.userId]);
+      const [preferences, values, summary] = await Promise.all([
+        maybeOne<{ language: NotificationLanguage }>(app.db,
+          `SELECT CASE WHEN language IN ('uk','ru') THEN language ELSE 'en' END AS language
+             FROM app.user_preferences WHERE user_id=$1`, [principal.userId]),
+        rows<any>(app.db, `SELECT id,notification_type AS type,title,body AS text,object_type,object_id,
+          link_path,created_at::text AS created_at,read_at FROM app.notifications WHERE recipient_user_id=$1
+          AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::uuid))
+          ORDER BY created_at DESC,id DESC LIMIT $4`, [principal.userId, query.cursor?.value ?? null,
+          query.cursor?.id ?? null, query.limit + 1]),
+        one<{ total: number; unread: number }>(app.db,
+          `SELECT count(*)::int AS total,
+                  count(*) FILTER (WHERE read_at IS NULL)::int AS unread
+             FROM app.notifications WHERE recipient_user_id=$1`, [principal.userId]),
+      ]);
       const language = preferences?.language ?? 'en';
-      const values = await rows<any>(app.db, `SELECT id,notification_type AS type,title,body AS text,object_type,object_id,
-        link_path,created_at::text AS created_at,read_at FROM app.notifications WHERE recipient_user_id=$1
-        AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::uuid))
-        ORDER BY created_at DESC,id DESC LIMIT $4`, [principal.userId, query.cursor?.value ?? null,
-        query.cursor?.id ?? null, query.limit + 1]);
-      return cursorPage(values.map((item) => ({
+      const page = cursorPage(values.map((item) => ({
         ...item,
         title: localizeNotification(language, item.title),
         text: localizeNotification(language, item.text),
       })), query.limit, 'created_at');
+      return { ...page, total: summary.total, unread: summary.unread };
     });
     protectedApp.post('/api/v1/me/notifications/read-all', async (request) => {
       const principal = principalOf(request);

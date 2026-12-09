@@ -467,6 +467,29 @@ if (!sourceDatabaseUrl) {
         title: 'Peer Recognition rejected',
         body: rejectionReason,
       }]);
+      const unreadHistoryResponse = await authenticated('Employee', 'GET', '/api/v1/me/notifications');
+      assert.equal(unreadHistoryResponse.statusCode, 200, unreadHistoryResponse.body);
+      const unreadHistory = unreadHistoryResponse.json<{
+        items: Array<{ object_id: string; read_at: string | null }>;
+        total: number;
+        unread: number;
+      }>();
+      assert.ok(unreadHistory.items.some((item) => item.object_id === rejectedRecognition.id && item.read_at === null));
+      assert.ok(unreadHistory.total >= unreadHistory.items.length);
+      assert.ok(unreadHistory.unread > 0);
+
+      const readAllResponse = await authenticated('Employee', 'POST', '/api/v1/me/notifications/read-all', {});
+      assert.equal(readAllResponse.statusCode, 200, readAllResponse.body);
+      const readHistoryResponse = await authenticated('Employee', 'GET', '/api/v1/me/notifications');
+      assert.equal(readHistoryResponse.statusCode, 200, readHistoryResponse.body);
+      const readHistory = readHistoryResponse.json<{
+        items: Array<{ object_id: string; read_at: string | null }>;
+        total: number;
+        unread: number;
+      }>();
+      assert.ok(readHistory.items.some((item) => item.object_id === rejectedRecognition.id && item.read_at !== null));
+      assert.equal(readHistory.total, unreadHistory.total);
+      assert.equal(readHistory.unread, 0);
       assert.equal(await count(`SELECT count(*) FROM app.spark_ledger_entries
         WHERE source_type='Recognition' AND source_id=$1`, [rejectedRecognition.id]), 0);
     });

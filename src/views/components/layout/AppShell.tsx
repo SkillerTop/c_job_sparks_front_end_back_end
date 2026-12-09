@@ -48,6 +48,7 @@ import { CompactBalanceMenu } from './CompactBalanceMenu';
 import { useUserPreferences } from '@/controllers/UserPreferencesContext';
 import { useNotificationsController } from '@/controllers/useNotificationsController';
 import { selectAuthoritativeBalances } from '@/utils/personalBalances';
+import { formatDateTime } from '@/utils/formatters';
 import styles from '@/views/styles/app.module.css';
 
 type NavItem = { labelKey: TranslationKey; path: string; icon: typeof Home; roles?: Role[]; badge?: number };
@@ -129,10 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     : snapshot!.shell?.pendingApprovals ?? visibleApprovalQueueCount;
   const pendingDisenchantCount = snapshot!.shell?.pendingDisenchant ?? pendingDisenchantRequests.length;
   const pending = pendingApprovals + pendingDisenchantCount + pendingRegistrations.length;
-  const unreadNotifications = useMemo(
-    () => notifications.items.filter((item) => !item.read_at),
-    [notifications.items],
-  );
+  const notificationHistory = notifications.items;
   const notificationCount = notifications.unread;
   const closeNotifications = () => {
     setNotificationsOpen(false);
@@ -319,24 +317,31 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Modal
         open={notificationsOpen}
         title={t('shell.notificationTitle')}
-        description={
-          activeRole === 'Administrator'
-            ? t('shell.notificationAdmin')
-            : activeRole === 'Head'
-            ? t('shell.notificationHead')
-            : t('shell.notificationEmployee')
-        }
+        description={t('shell.notificationHistoryDescription')}
         onClose={closeNotifications}
       >
-        {pending === 0 && unreadNotifications.length === 0 ? (
-          <EmptyState title={t('shell.upToDate')} description={t('shell.noPending')} />
+        {notifications.loading && notificationHistory.length === 0 && pending === 0 ? (
+          <p className={styles.notificationLoading} role="status">{t('shell.loadingNotifications')}</p>
+        ) : pending === 0 && notificationHistory.length === 0 && !notifications.error ? (
+          <EmptyState title={t('shell.noNotifications')} description={t('shell.noNotificationsDescription')} />
         ) : (
           <div className={styles.requestList}>
-            {unreadNotifications.map((item) => (
-              <article key={item.id}>
+            {notifications.error && (
+              <div className={styles.notificationLoadError} role="alert">
+                <p>{t('shell.notificationLoadError')}</p>
+                <button className={styles.secondaryButton} type="button" onClick={() => void notifications.reload()}>
+                  {t('shell.retryNotifications')}
+                </button>
+              </div>
+            )}
+            {notificationHistory.map((item) => (
+              <article className={styles.notificationHistoryItem} data-read={Boolean(item.read_at)} key={item.id}>
                 <div>
                   <strong>{item.title}</strong>
                   <p>{item.text}</p>
+                  <time className={styles.notificationTimestamp} dateTime={item.created_at}>
+                    {formatDateTime(item.created_at)}
+                  </time>
                   {item.link_path && <NavLink className={styles.textLink} to={item.link_path}
                     onClick={closeNotifications}><LocalizedText>Open</LocalizedText></NavLink>}
                 </div>
@@ -413,6 +418,18 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <StatusBadge status={item.status} />
               </article>
             ))}
+            {notifications.hasNext && (
+              <div className={styles.notificationHistoryActions}>
+                <button
+                  className={styles.secondaryButton}
+                  type="button"
+                  disabled={notifications.loadingMore}
+                  onClick={() => void notifications.loadMore()}
+                >
+                  {notifications.loadingMore ? t('shell.loadingNotifications') : t('shell.loadEarlierNotifications')}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </Modal>
