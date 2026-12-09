@@ -39,7 +39,7 @@ export function ShopPage() {
     : 'popular';
   const [selected, setSelected] = useState<ShopProduct | null>(null);
   const [insufficient, setInsufficient] = useState<ShopProduct | null>(null);
-  const [successful, setSuccessful] = useState<ShopProduct | null>(null);
+  const [successful, setSuccessful] = useState<{ product: ShopProduct; preorder: boolean } | null>(null);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const products = useMemo(
     () => filterAndSortProducts(snapshot?.products ?? [], category, sort),
@@ -62,7 +62,7 @@ export function ShopPage() {
       setInsufficient(product);
       return;
     }
-    if (action === 'buy') setSelected(product);
+    if (action === 'buy' || action === 'preorder') setSelected(product);
   };
 
   const confirmPurchase = async (fulfillment?: PurchaseFulfillmentChoice) => {
@@ -70,9 +70,9 @@ export function ShopPage() {
     setPurchaseError(null);
     try {
       const bought = selected;
-      await purchase(bought.id, fulfillment);
+      const result = await purchase(bought.id, fulfillment);
       setSelected(null);
-      setSuccessful(bought);
+      setSuccessful({ product: bought, preorder: result.purchase.isPreorder });
     } catch (caught) {
       if (isInsufficientSparksError(caught)) {
         const product = selected;
@@ -140,6 +140,7 @@ export function ShopPage() {
 
       <PurchaseModal
         product={selected}
+        preorder={Boolean(selected && selected.stock !== null && selected.stock <= 0 && selected.fulfillmentKind !== 'Virtual')}
         balances={currentBalances}
         loading={Boolean(selected && purchasingId === selected.id)}
         error={purchaseError}
@@ -156,7 +157,8 @@ export function ShopPage() {
         onClose={() => setInsufficient(null)}
       />
       <PurchaseSuccessModal
-        product={successful}
+        product={successful?.product ?? null}
+        preorder={successful?.preorder ?? false}
         balances={currentBalances}
         onClose={() => setSuccessful(null)}
       />

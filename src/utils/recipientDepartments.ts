@@ -7,6 +7,10 @@ export interface DepartmentScopedRecipient {
   departmentIds?: string[];
 }
 
+export interface NamedDepartmentRecipient extends DepartmentScopedRecipient {
+  departmentName: string;
+}
+
 export const recipientDepartmentIds = (recipient: DepartmentScopedRecipient) =>
   [...new Set([recipient.departmentId, ...(recipient.departmentIds ?? [])])].filter(Boolean);
 
@@ -16,6 +20,15 @@ export const filterRecipientsByDepartment = <Recipient extends DepartmentScopedR
 ) => departmentId === ALL_DEPARTMENTS
   ? recipients
   : recipients.filter((recipient) => recipientDepartmentIds(recipient).includes(departmentId));
+
+export const departmentsFromRecipients = <Recipient extends NamedDepartmentRecipient>(recipients: Recipient[]) =>
+  [...new Map(recipients
+    .filter((recipient) => recipient.departmentName)
+    .map((recipient) => [recipient.departmentId, {
+      id: recipient.departmentId,
+      name: recipient.departmentName,
+    }])).values()]
+    .sort((left, right) => left.name.localeCompare(right.name));
 
 export const departmentsForRecipients = <Recipient extends DepartmentScopedRecipient>(
   departments: Department[],

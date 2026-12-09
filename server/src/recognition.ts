@@ -31,6 +31,7 @@ export interface EligibleRecipient {
   id: string;
   departmentId: string;
   departmentIds: string[];
+  departmentName: string;
   name: string;
   title: string;
   role: Role;
@@ -757,6 +758,8 @@ export const listEligibleRecipients = async (
   return rows<EligibleRecipient>(db, `
     SELECT employee.id,
            employee.department_id AS "departmentId",
+           (SELECT department.name FROM app.departments department
+             WHERE department.id=employee.department_id) AS "departmentName",
            employee.display_name AS name,
            COALESCE(position.title, '') AS title,
            active_role.code AS role,

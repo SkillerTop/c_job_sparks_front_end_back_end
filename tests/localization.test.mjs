@@ -112,4 +112,6 @@ test('localizes the revised Rules and pre-order copy without the retired GPM quo
   assert.match(localizeContent('ru', gateDefault), /до конца текущего квартала/);
   assert.equal(localizeContent('uk', 'Pre-order'), 'Передзамовлення');
   assert.equal(localizeContent('ru', 'Pre-order'), 'Предзаказ');
+  assert.equal(localizeContent('uk', 'Available for pre-order'), 'Доступно для передзамовлення');
+  assert.equal(localizeContent('ru', 'Confirm pre-order'), 'Подтвердите предзаказ');
 });

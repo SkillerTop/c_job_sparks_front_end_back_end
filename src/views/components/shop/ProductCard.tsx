@@ -30,10 +30,11 @@ export function ProductCard({
   const shopText = useLocalizedShopText();
   const actionLabels = {
     buy: shopText.actions.buy,
+    preorder: shopText.actions.preorder,
     insufficient: shopText.actions.insufficient,
     purchased: shopText.actions.purchased,
     activated: shopText.actions.activated,
-    'sold-out': shopText.actions.soldOut,
+    unavailable: shopText.actions.unavailable,
     soon: shopText.actions.soon,
   } as const;
   const reduced = useReducedMotion();
@@ -44,7 +45,7 @@ export function ProductCard({
   const [descriptionCanExpand, setDescriptionCanExpand] = useState(false);
   const action = getProductAction(product, balances, inventory);
   const actionLabel = readOnly ? t('shop.viewOnly') : actionLabels[action];
-  const disabled = readOnly || loading || ['purchased', 'activated', 'sold-out', 'soon'].includes(action);
+  const disabled = readOnly || loading || ['purchased', 'activated', 'unavailable', 'soon'].includes(action);
   const category = localize(SHOP_CATEGORIES.find((item) => item.value === product.category)?.label ?? product.category);
   const priceComponents = getProductPriceComponents(product);
   const progress = getProductPriceCoverage(product, balances);
@@ -116,7 +117,11 @@ export function ProductCard({
         </div>
         <div className={styles.priceRow}>
           <SparkPrice product={product} className={styles.price} />
-          {product.stock !== null && <small>{shopText.product.remaining(product.stock)}</small>}
+          {product.stock !== null && (
+            <small>{action === 'preorder'
+              ? shopText.product.preorderAvailable
+              : shopText.product.remaining(product.stock)}</small>
+          )}
         </div>
         <div
           className={styles.priceProgress}
@@ -147,7 +152,7 @@ export function ProductCard({
             <Check size={16} aria-hidden="true" />
           ) : action === 'soon' ? (
             <Clock3 size={16} aria-hidden="true" />
-          ) : action === 'sold-out' ? (
+          ) : action === 'preorder' || action === 'unavailable' ? (
             <Clock3 size={16} aria-hidden="true" />
           ) : action === 'buy' ? (
             <ShoppingBag size={16} aria-hidden="true" />

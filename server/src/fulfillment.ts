@@ -138,6 +138,7 @@ export const createShopFulfillment = async (
   kind: FulfillmentKind,
   configuredContactId: string | null,
   choice?: FulfillmentChoice,
+  isPreorder = false,
 ) => {
   if (kind === 'Virtual') return null;
   if (!choice) throw badRequest('FULFILLMENT_REQUIRED', 'Choose how this reward will be fulfilled.');
@@ -166,7 +167,7 @@ export const createShopFulfillment = async (
      delivery_method,office_name,requested_by_user_id,notes)
     VALUES ($1,'ShopPurchase',$2,$3,$4,$5,$6,$7,$8,$9)`, [
     id, purchaseId, principal.employeeId, assigned.id, rewardKinds[kind], choice.deliveryMethod,
-    officeName, principal.userId, `Purchased reward: ${productName}`,
+    officeName, principal.userId, `${isPreorder ? 'Pre-ordered' : 'Purchased'} reward: ${productName}`,
   ]);
   const emails = await fulfillmentRecipients(db, assigned.email, principal.employeeId, kind === 'ITEquipment');
   const body = kind === 'Certificate'
@@ -174,12 +175,12 @@ export const createShopFulfillment = async (
     : kind === 'ITEquipment'
       ? `${productName} requires one coordinated request to the IT department and accounting.`
       : `${productName} requires ordering and ${choice.deliveryMethod === 'OfficePickup' ? `office pickup at ${officeName}` : 'employee-paid delivery'}.`;
-  await notifyByEmails(db, emails, 'Shop reward fulfillment requested', body, id);
+  await notifyByEmails(db, emails, isPreorder ? 'Shop pre-order fulfillment requested' : 'Shop reward fulfillment requested', body, id);
   await enqueueOutbox(db, 'RewardFulfillmentRequested', 'RewardFulfillment', id, {
     sourceType: 'ShopPurchase', purchaseId, recipientEmployeeId: principal.employeeId,
     recipientName: recipient.name, recipientEmail: recipient.email,
     language: recipient.language,
-    productName, fulfillmentKind: kind, deliveryMethod: choice.deliveryMethod, officeName,
+    productName, fulfillmentKind: kind, deliveryMethod: choice.deliveryMethod, officeName, isPreorder,
     assignedTo: assigned, emailTo: emails,
     ...(kind === 'ITEquipment' ? { emailInstruction: 'Send one email to the manager, IT department and accounting.' } : {}),
   });

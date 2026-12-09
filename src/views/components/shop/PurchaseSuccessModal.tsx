@@ -12,18 +12,20 @@ import styles from '@/views/styles/shop.module.css';import { useLocalizedShopTe
 export function PurchaseSuccessModal({
   product,
   balances,
+  preorder = false,
   onClose,
 }: {
   product: ShopProduct | null;
   balances: SpendableSparkBalances;
+  preorder?: boolean;
   onClose: () => void;
 }) {
   const shopText = useLocalizedShopText();
   return (
     <Modal
       open={Boolean(product)}
-      title={shopText.purchase.successTitle}
-      description={shopText.purchase.successDescription}
+      title={preorder ? shopText.purchase.preorderSuccessTitle : shopText.purchase.successTitle}
+      description={preorder ? shopText.purchase.preorderSuccessDescription : shopText.purchase.successDescription}
       onClose={onClose}
     >
       {product && (() => {

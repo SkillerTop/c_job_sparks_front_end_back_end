@@ -26,7 +26,7 @@ const AUDIT_ACTION_PREFIXES: Record<Exclude<AuditEventFilter, 'all'>, readonly s
     'LEDGER_',
   ],
   task: ['TASK_BOARD_', 'TASK_'],
-  shop: ['PRODUCT_', 'PURCHASE_', 'INVENTORY_', 'REWARD_FULFILLMENT_', 'SHOP_', 'STOCK_'],
+  shop: ['PRODUCT_', 'PURCHASE_', 'PREORDER_', 'INVENTORY_', 'REWARD_FULFILLMENT_', 'SHOP_', 'STOCK_'],
 };
 
 export const auditEventMatchesFilter = (action: string, filter: AuditEventFilter) => {

@@ -8,7 +8,7 @@ import { calculateBalances } from '@/utils/sparkRules';
 import { quarterForDate } from '@/utils/quarter';
 import {
   ALL_DEPARTMENTS,
-  departmentsForRecipients,
+  departmentsFromRecipients,
   filterRecipientsByDepartment,
 } from '@/utils/recipientDepartments';
 
@@ -31,8 +31,8 @@ export function useRecognitionController() {
 
   const allRecipients = useRecognitionRecipients(snapshot, currentUserId);
   const departments = useMemo(
-    () => departmentsForRecipients(snapshot?.departments ?? [], allRecipients),
-    [allRecipients, snapshot?.departments],
+    () => departmentsFromRecipients(allRecipients),
+    [allRecipients],
   );
   const recipients = useMemo(
     () => filterRecipientsByDepartment(allRecipients, departmentId),

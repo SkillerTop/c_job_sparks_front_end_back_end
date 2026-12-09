@@ -11,10 +11,11 @@ import { getActiveLocale } from '@/utils/locale';
 
 export type ProductAction =
   | 'buy'
+  | 'preorder'
   | 'insufficient'
   | 'purchased'
   | 'activated'
-  | 'sold-out'
+  | 'unavailable'
   | 'soon';
 
 export const SPENDABLE_SPARK_TYPES: SpendableSparkType[] = ['White', 'Yellow', 'Blue'];
@@ -96,12 +97,13 @@ export const getProductAction = (
   now = Date.now(),
 ): ProductAction => {
   if (!product.isActive || !isWithinAvailability(product, now)) return 'soon';
-  if (product.stock !== null && product.stock <= 0) return 'sold-out';
   const owned = inventory.find((item) => item.product.id === product.id && item.status !== 'Expired');
   if (owned && product.productType !== 'Consumable') {
     return owned.status === 'Active' ? 'activated' : 'purchased';
   }
   if (getMissingPriceComponents(product, balances).length) return 'insufficient';
+  if (product.stock !== null && product.stock <= 0)
+    return product.fulfillmentKind === 'Virtual' ? 'unavailable' : 'preorder';
   return 'buy';
 };
 

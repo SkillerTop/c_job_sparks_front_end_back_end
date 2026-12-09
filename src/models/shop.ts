@@ -65,6 +65,7 @@ export interface ShopPurchase {
   priceComponents?: SparkPriceComponent[];
   pricePaid: number;
   sparkTypePaid: SpendableSparkType | null;
+  isPreorder: boolean;
   status: 'Completed' | 'Cancelled' | 'Refunded' | 'Failed';
   createdAt: string;
 }

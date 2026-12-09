@@ -22,6 +22,7 @@ export function PurchaseModal({
   loading,
   error,
   contacts,
+  preorder = false,
   onClose,
   onConfirm,
 }: {
@@ -30,6 +31,7 @@ export function PurchaseModal({
   loading: boolean;
   error: string | null;
   contacts: FulfillmentContact[];
+  preorder?: boolean;
   onClose: () => void;
   onConfirm: (fulfillment?: PurchaseFulfillmentChoice) => void;
 }) {
@@ -74,8 +76,8 @@ export function PurchaseModal({
   return (
     <Modal
       open={Boolean(product)}
-      title={shopText.purchase.title}
-      description={shopText.purchase.serverCheck}
+      title={preorder ? shopText.purchase.preorderTitle : shopText.purchase.title}
+      description={preorder ? shopText.purchase.preorderServerCheck : shopText.purchase.serverCheck}
       onClose={() => !loading && onClose()}
     >
       {product && (
@@ -148,7 +150,9 @@ export function PurchaseModal({
             </div>
           </dl>
           <p className={styles.secureNote}>
-            <ShieldCheck size={16} aria-hidden="true" /> {shopText.purchase.atomicOperation}
+            <ShieldCheck size={16} aria-hidden="true" /> {preorder
+              ? shopText.purchase.preorderAtomicOperation
+              : shopText.purchase.atomicOperation}
           </p>
           <div className={styles.shopModalActions}>
             <button className={styles.shopSecondaryButton} type="button" disabled={loading} onClick={onClose}>
@@ -158,7 +162,9 @@ export function PurchaseModal({
               {loading ? <span className={styles.shopSpinner} aria-hidden="true" /> : (
                 <SparkIcon type={priceComponents[0]!.sparkType} size={16} animated={false} />
               )}
-              {loading ? shopText.purchase.processing : shopText.purchase.confirm}
+              {loading
+                ? (preorder ? shopText.purchase.preorderProcessing : shopText.purchase.processing)
+                : (preorder ? shopText.purchase.preorderConfirm : shopText.purchase.confirm)}
             </button>
           </div>
         </div>

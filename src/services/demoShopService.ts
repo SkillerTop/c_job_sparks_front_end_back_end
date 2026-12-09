@@ -47,7 +47,7 @@ interface StoredTransaction extends ShopSparkTransaction {
 }
 
 interface DemoShopState {
-  version: 3;
+  version: 4;
   products: ShopProduct[];
   balances: Record<string, SpendableSparkBalances>;
   purchases: StoredPurchase[];
@@ -63,7 +63,7 @@ const makeId = (prefix: string) =>
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 const createInitialState = (): DemoShopState => ({
-  version: 3,
+  version: 4,
   products: copy(DEMO_SHOP_PRODUCTS) as ShopProduct[],
   balances: Object.fromEntries(DEMO_IDENTITIES.map(({ id, balances }) => [id, { ...balances }])),
   purchases: [],
@@ -77,7 +77,7 @@ const loadState = (): DemoShopState => {
     const stored = globalThis.localStorage.getItem(STORAGE_KEY);
     if (!stored) return createInitialState();
     const parsed = JSON.parse(stored) as DemoShopState;
-    if (parsed.version !== 3 || !Array.isArray(parsed.products)) return createInitialState();
+    if (parsed.version !== 4 || !Array.isArray(parsed.products)) return createInitialState();
     return parsed;
   } catch {
     return createInitialState();
@@ -144,7 +144,12 @@ const assertProductAvailable = (product: ShopProduct) => {
     throw new ShopServiceError('This offer has not started yet.', 'PRODUCT_NOT_AVAILABLE', 409);
   if (product.availableUntil && Date.parse(product.availableUntil) < now)
     throw new ShopServiceError('This offer has ended.', 'PRODUCT_NOT_AVAILABLE', 409);
-  if (product.stock !== null && product.stock < 1) throw new ShopServiceError('This item is sold out.', 'SOLD_OUT', 409);
+  if (product.stock !== null && product.stock < 1) {
+    if (product.fulfillmentKind === 'Virtual')
+      throw new ShopServiceError('Pre-orders are not available for digital rewards.', 'PREORDER_NOT_AVAILABLE', 409);
+    return true;
+  }
+  return false;
 };
 
 const slugify = (value: string) =>
@@ -195,7 +200,7 @@ export const demoShopService = {
     if (!product) throw new ShopServiceError('The selected item no longer exists.', 'PRODUCT_NOT_FOUND', 404);
     if (!product.availableLocations.includes(location))
       throw new ShopServiceError('This item is not available in your selected location.', 'PRODUCT_LOCATION_UNAVAILABLE', 409);
-    assertProductAvailable(product);
+    const isPreorder = assertProductAvailable(product);
 
     const owned = state.inventory.some(
       (entry) => entry.userId === current.id && entry.product.id === product.id && (entry.status === 'Owned' || entry.status === 'Active'),
@@ -223,6 +228,7 @@ export const demoShopService = {
       priceComponents: priceComponents.map((component) => ({ ...component })),
       pricePaid: product.price,
       sparkTypePaid: product.priceSparkType,
+      isPreorder,
       status: 'Completed',
       createdAt,
     };
@@ -243,13 +249,13 @@ export const demoShopService = {
       amount: -component.amount,
       transactionType: 'purchase',
       relatedPurchaseId: purchase.id,
-      description: `Purchase: ${product.name}`,
+      description: `${isPreorder ? 'Pre-order' : 'Purchase'}: ${product.name}`,
       createdAt,
     }));
 
     for (const component of priceComponents)
       state.balances[current.id][component.sparkType] -= component.amount;
-    if (product.stock !== null) product.stock -= 1;
+    if (product.stock !== null && !isPreorder) product.stock -= 1;
     state.purchases.unshift(purchase);
     state.inventory.unshift(inventoryItem);
     state.transactions.unshift(...transactions);

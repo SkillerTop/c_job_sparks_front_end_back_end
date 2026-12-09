@@ -5,7 +5,7 @@ import { canPurchase, canViewShop } from './domain.js';
 import { badRequest, conflict, forbidden, notFound } from './errors.js';
 import { employeeBalances, postLedgerOperation } from './ledger.js';
 import { listFulfillmentContacts, listRewardFulfillments, type FulfillmentKind } from './fulfillment.js';
-import { one, rows } from './sql.js';
+import { maybeOne, one, rows } from './sql.js';
 
 export const SHOP_LOCATIONS = ['Ukraine', 'Poland', 'Bulgaria'] as const;
 export type ShopLocation = typeof SHOP_LOCATIONS[number];
@@ -244,13 +244,22 @@ export const purchaseProduct = async (
   ).catch(() => {
     throw notFound('Available product');
   });
+  let isPreorder = false;
   if (product.is_limited) {
     const stock = await one<{ available_quantity: string | number }>(
       db,
       `SELECT available_quantity FROM app.product_stock WHERE product_id=$1 FOR UPDATE`,
       [productId],
     );
-    if (Number(stock.available_quantity) < 1) throw conflict('SOLD_OUT', 'This product is sold out.');
+    isPreorder = Number(stock.available_quantity) < 1;
+    if (isPreorder && product.fulfillment_kind === 'Virtual')
+      throw conflict('PREORDER_NOT_AVAILABLE', 'Pre-orders are not available for digital rewards.');
+  }
+  if (productTypeFrom(product) !== 'Consumable') {
+    const owned = await maybeOne<{ id: string }>(db, `SELECT id FROM app.inventory_items
+      WHERE owner_employee_id=$1 AND product_id=$2 AND status IN ('Available','Active')
+      ORDER BY acquired_at DESC LIMIT 1 FOR UPDATE`, [principal.employeeId, product.id]);
+    if (owned) throw conflict('ALREADY_OWNED', 'You already own an available copy of this item.');
   }
   const purchaseId = randomUUID();
   const purchaseItemId = randomUUID();
@@ -264,7 +273,7 @@ export const purchaseProduct = async (
     sourceType: 'Purchase',
     sourceId: purchaseId,
     requestId,
-    description: `Purchased ${product.name}.`,
+    description: `${isPreorder ? 'Pre-ordered' : 'Purchased'} ${product.name}.`,
     entries: priceComponents.map((component) => ({
       employeeId: principal.employeeId,
       sparkType: component.sparkType,
@@ -272,7 +281,7 @@ export const purchaseProduct = async (
       entryKind: 'Debit',
       sourceType: 'Purchase',
       sourceId: purchaseId,
-      description: `Purchased ${product.name}.`,
+      description: `${isPreorder ? 'Pre-ordered' : 'Purchased'} ${product.name}.`,
     })),
   });
   await db.query(
@@ -280,7 +289,7 @@ export const purchaseProduct = async (
       (id, employee_id, spark_operation_id, total_price_spark_type, total_price_amount, price_components, metadata)
      VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb)`,
     [purchaseId, principal.employeeId, ledger.operationId, primaryPrice.sparkType, primaryPrice.amount,
-      JSON.stringify(priceComponents), JSON.stringify({ requestId, location })],
+      JSON.stringify(priceComponents), JSON.stringify({ requestId, location, isPreorder })],
   );
   await db.query(
     `INSERT INTO app.purchase_items
@@ -320,7 +329,7 @@ export const purchaseProduct = async (
      VALUES ($1,'Created',$2)`,
     [inventoryId, principal.userId],
   );
-  if (product.is_limited) {
+  if (product.is_limited && !isPreorder) {
     await db.query(
       `INSERT INTO app.stock_movements
         (product_id, product_version_id, quantity_delta, balance_after, reason, source_type, source_id, actor_user_id)
@@ -337,6 +346,7 @@ export const purchaseProduct = async (
       priceComponents,
       pricePaid: primaryPrice.amount,
       sparkTypePaid: primaryPrice.sparkType,
+      isPreorder,
       status: 'Completed',
       createdAt: new Date().toISOString(),
     },
@@ -425,7 +435,8 @@ export const shopAdminSnapshot = async (db: PoolClient) => {
       ORDER BY pv.created_at DESC`)).map((row) => ({ ...mapProduct(row), isActive: row.product_is_active }));
   const purchases = await rows<any>(db, `SELECT purchase.id,purchase.employee_id AS "userId",item.product_id AS "productId",
     item.product_name_snapshot AS "productName",purchase.price_components AS "priceComponents",purchase.total_price_amount::int AS "pricePaid",
-    purchase.total_price_spark_type AS "sparkTypePaid",purchase.status,purchase.purchased_at AS "createdAt"
+    purchase.total_price_spark_type AS "sparkTypePaid",COALESCE((purchase.metadata->>'isPreorder')::boolean,false) AS "isPreorder",
+    purchase.status,purchase.purchased_at AS "createdAt"
     FROM app.purchases purchase JOIN app.purchase_items item ON item.purchase_id=purchase.id
     ORDER BY purchase.purchased_at DESC LIMIT 500`);
   const balanceRows = await rows<any>(db, `SELECT employee.id AS user_id,
@@ -483,7 +494,8 @@ export const listShopAdminCollection = async (
   if (collection === 'purchases') return rows<any>(db, `SELECT purchase.id,
       purchase.employee_id AS "userId",item.product_id AS "productId",
       item.product_name_snapshot AS "productName",purchase.price_components AS "priceComponents",purchase.total_price_amount::int AS "pricePaid",
-      purchase.total_price_spark_type AS "sparkTypePaid",purchase.status,purchase.purchased_at::text AS "createdAt"
+      purchase.total_price_spark_type AS "sparkTypePaid",COALESCE((purchase.metadata->>'isPreorder')::boolean,false) AS "isPreorder",
+      purchase.status,purchase.purchased_at::text AS "createdAt"
     FROM app.purchases purchase JOIN app.purchase_items item ON item.purchase_id=purchase.id
    WHERE ($1::timestamptz IS NULL OR (purchase.purchased_at,purchase.id) < ($1::timestamptz,$2::uuid))
    ORDER BY purchase.purchased_at DESC,purchase.id DESC LIMIT $3`, [cursor?.value ?? null, cursor?.id ?? null, pageSize]);

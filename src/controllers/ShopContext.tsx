@@ -172,7 +172,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     try {
       const result = await shopService.purchase(productId, clientIdentity, undefined, fulfillment, shopLocation);
       await syncShopTransactions(result.transactions, result.balances);
-      const { purchase: _purchase, inventoryItem: _item, ...nextSnapshot } = result;
+      const { purchase: _purchase, inventoryItem: _item, fulfillment: _fulfillment, ...nextSnapshot } = result;
       setSnapshot(nextSnapshot);
       setError(null);
       return result;

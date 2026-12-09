@@ -76,7 +76,9 @@ test('Peer Recognition uses the global eligibility endpoint with an optional cli
   assert.match(recognitionPage, /controller\.departmentId/);
   assert.match(recognitionPage, /ariaLabel="Filter recognition recipients by department"/);
   assert.match(recognitionController, /ALL_DEPARTMENTS/);
+  assert.match(recognitionController, /departmentsFromRecipients/);
   assert.match(recognitionController, /filterRecipientsByDepartment/);
+  assert.match(recipientsController, /departmentName/);
   assert.match(rulesPage, /Peer Recognition recipient selection is company-wide/);
   assert.doesNotMatch(rulesPage, /chooses a department directly in Peer recognition/);
 });

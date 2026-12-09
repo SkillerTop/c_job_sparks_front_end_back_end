@@ -18,6 +18,7 @@ const uk: Record<string, string> = {
   'Quality Gate cancelled': 'Quality Gate скасовано',
   'Your active Quality Gate was cancelled.': 'Ваш активний Quality Gate скасовано.',
   'Purchase completed': 'Покупку завершено',
+  'Pre-order placed': 'Передзамовлення оформлено',
   'Item activated': 'Предмет активовано',
   'Your inventory item is now active.': 'Предмет у вашому інвентарі тепер активний.',
   'Disenchant included in monthly report': 'Запит на розпилення включено до місячного звіту',
@@ -50,6 +51,7 @@ const ru: Record<string, string> = {
   'Quality Gate cancelled': 'Quality Gate отменён',
   'Your active Quality Gate was cancelled.': 'Ваш активный Quality Gate отменён.',
   'Purchase completed': 'Покупка завершена',
+  'Pre-order placed': 'Предзаказ оформлен',
   'Item activated': 'Предмет активирован',
   'Your inventory item is now active.': 'Предмет в вашем инвентаре теперь активен.',
   'Disenchant included in monthly report': 'Запрос на распыление включён в месячный отчёт',
@@ -123,6 +125,11 @@ export const localizeNotification = (
   if (match) return language === 'uk'
     ? `Покупку «${match[1]}» завершено.`
     : `Покупка «${match[1]}» завершена.`;
+
+  match = value.match(/^Your pre-order of (.+) was placed and sent for fulfillment\.$/);
+  if (match) return language === 'uk'
+    ? `Передзамовлення «${match[1]}» оформлено й передано на виконання.`
+    : `Предзаказ «${match[1]}» оформлен и передан на выполнение.`;
 
   match = value.match(/^Reward fulfillment (.+)$/);
   if (match) return language === 'uk'

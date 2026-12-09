@@ -1015,6 +1015,71 @@ if (!sourceDatabaseUrl) {
       assert.equal(repeatedDelete.statusCode, 404, repeatedDelete.body);
     });
 
+    test('Zero-stock physical reward creates one paid pre-order without negative stock', async () => {
+      const preorderName = `QA Pre-order Reward ${randomUUID()}`;
+      const productResponse = await authenticated('Administrator', 'POST', '/api/shop/admin/products', {
+        name: preorderName,
+        description: 'Physical pre-order integration test',
+        imageUrl: null,
+        icon: 'gift',
+        category: 'Merch',
+        availableLocations: ['Ukraine'],
+        rarity: 'Common',
+        price: 1,
+        priceSparkType: 'White',
+        productType: 'Permanent',
+        fulfillmentKind: 'Physical',
+        fulfillmentContactId: 'd1000000-0000-4000-8000-000000000001',
+        durationHours: null,
+        stock: 0,
+        isActive: true,
+        isFeatured: false,
+        isLimited: true,
+        availableFrom: null,
+        availableUntil: null,
+      }, `preorder-product-${randomUUID()}`);
+      assert.equal(productResponse.statusCode, 200, productResponse.body);
+      const product = productResponse.json<{ products: Array<{ id: string; name: string; stock: number | null }> }>()
+        .products.find((entry) => entry.name === preorderName)!;
+      assert.equal(product.stock, 0);
+
+      const key = `preorder-${randomUUID()}`;
+      const response = await authenticated('Employee', 'POST', '/api/v1/shop/purchases', {
+        productId: product.id,
+        location: 'Ukraine',
+        fulfillment: { deliveryMethod: 'OfficePickup', officeName: 'Main office' },
+      }, key);
+      assert.equal(response.statusCode, 201, response.body);
+      const purchase = response.json<{ purchase: { id: string; isPreorder: boolean } }>().purchase;
+      assert.equal(purchase.isPreorder, true);
+      assert.equal(await count(`SELECT count(*) FROM app.purchases
+        WHERE id=$1 AND metadata->>'isPreorder'='true'`, [purchase.id]), 1);
+      assert.equal(await count(`SELECT count(*) FROM app.stock_movements
+        WHERE source_type='Purchase' AND source_id=$1`, [purchase.id]), 0);
+      assert.equal(await count(`SELECT count(*) FROM app.product_stock
+        WHERE product_id=$1 AND available_quantity=0`, [product.id]), 1);
+      assert.equal(await count(`SELECT count(*) FROM app.reward_fulfillments WHERE purchase_id=$1`, [purchase.id]), 1);
+      assert.equal(await count(`SELECT count(*) FROM app.audit_events
+        WHERE action='PREORDER_PLACED' AND entity_id=$1`, [purchase.id]), 1);
+
+      const replay = await authenticated('Employee', 'POST', '/api/v1/shop/purchases', {
+        productId: product.id,
+        location: 'Ukraine',
+        fulfillment: { deliveryMethod: 'OfficePickup', officeName: 'Main office' },
+      }, key);
+      assert.equal(replay.statusCode, 201, replay.body);
+      assert.equal(replay.headers['idempotency-replayed'], 'true');
+      assert.equal(replay.json<{ purchase: { id: string } }>().purchase.id, purchase.id);
+
+      const duplicate = await authenticated('Employee', 'POST', '/api/v1/shop/purchases', {
+        productId: product.id,
+        location: 'Ukraine',
+        fulfillment: { deliveryMethod: 'OfficePickup', officeName: 'Main office' },
+      }, `preorder-duplicate-${randomUUID()}`);
+      assert.equal(duplicate.statusCode, 409, duplicate.body);
+      assert.equal(duplicate.json<{ code: string }>().code, 'ALREADY_OWNED');
+    });
+
     test('Graph mail worker claims, sends and publishes reward fulfillment events', async () => {
       const eventId = randomUUID();
       const aggregateId = randomUUID();

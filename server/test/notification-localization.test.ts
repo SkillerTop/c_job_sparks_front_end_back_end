@@ -5,6 +5,7 @@ import { localizeNotification } from '../src/notification-localization.js';
 test('localizes notification literals and preserves English', () => {
   assert.equal(localizeNotification('uk', 'Purchase completed'), 'Покупку завершено');
   assert.equal(localizeNotification('ru', 'Purchase completed'), 'Покупка завершена');
+  assert.equal(localizeNotification('uk', 'Pre-order placed'), 'Передзамовлення оформлено');
   assert.equal(localizeNotification('en', 'Purchase completed'), 'Purchase completed');
 });
 
@@ -16,6 +17,10 @@ test('localizes dynamic notification content without changing business values', 
   assert.equal(
     localizeNotification('ru', 'Q3 2026 performance was imported with 3 White Sparks.'),
     'Результаты за Q3 2026 импортированы; начислено 3 White Sparks.',
+  );
+  assert.equal(
+    localizeNotification('ru', 'Your pre-order of Monitor Pro was placed and sent for fulfillment.'),
+    'Предзаказ «Monitor Pro» оформлен и передан на выполнение.',
   );
   assert.equal(
     localizeNotification('uk', 'person@c-job.com requested access with Microsoft.'),

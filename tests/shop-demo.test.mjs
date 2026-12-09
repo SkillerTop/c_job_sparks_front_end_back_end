@@ -20,11 +20,47 @@ test('the shop exposes only the configured product categories', async () => {
   assert.ok(snapshot.products.every((product) => productCategories.includes(product.category)));
 });
 
-test('zero-stock products use the pre-order label without bypassing stock protection', async () => {
-  assert.equal(SHOP_TEXT.actions.soldOut, 'Pre-order');
-  const snapshot = await demoShopService.getSnapshot(employee);
-  const zeroStockProduct = { ...snapshot.products[0], stock: 0 };
-  assert.equal(getProductAction(zeroStockProduct, snapshot.balances, snapshot.inventory), 'sold-out');
+test('zero-stock physical rewards create an idempotent paid pre-order', async () => {
+  values.clear();
+  assert.equal(SHOP_TEXT.actions.preorder, 'Pre-order');
+  const configured = await demoShopService.saveProduct({
+    name: 'Pre-order test reward',
+    description: 'A physical reward that is temporarily out of stock.',
+    availableLocations: ['Ukraine'],
+    imageUrl: null,
+    icon: 'gift',
+    category: 'Merch',
+    rarity: 'Common',
+    price: 2,
+    priceSparkType: 'White',
+    productType: 'Permanent',
+    durationHours: null,
+    stock: 0,
+    isActive: true,
+    isFeatured: false,
+    isLimited: true,
+    availableFrom: null,
+    availableUntil: null,
+    fulfillmentKind: 'Physical',
+    fulfillmentContactId: 'd1000000-0000-4000-8000-000000000003',
+  }, administrator);
+  const product = configured.products.find((entry) => entry.name === 'Pre-order test reward');
+  assert.ok(product);
+  const snapshot = await demoShopService.getSnapshot(employee, 'Ukraine');
+  assert.equal(getProductAction(product, snapshot.balances, snapshot.inventory), 'preorder');
+
+  const first = await demoShopService.purchase(product.id, employee, 'preorder-request', {
+    deliveryMethod: 'OfficePickup', officeName: 'Main office',
+  }, 'Ukraine');
+  assert.equal(first.purchase.isPreorder, true);
+  assert.equal(first.balances.White, 16);
+  assert.equal(first.products.find((entry) => entry.id === product.id)?.stock, 0);
+
+  const repeated = await demoShopService.purchase(product.id, employee, 'preorder-request', {
+    deliveryMethod: 'OfficePickup', officeName: 'Main office',
+  }, 'Ukraine');
+  assert.equal(repeated.purchase.id, first.purchase.id);
+  assert.equal(repeated.balances.White, 16);
 });
 
 const values = new Map();

@@ -287,7 +287,10 @@ export function ShopAdminPanel() {
                   ) : <ReceiptText size={14} />}</span>
                   <div>
                     <strong>{purchase.productName}</strong>
-                    <small>{formatDateTime(purchase.createdAt)} · {purchase.userId}</small>
+                    <small>
+                      {purchase.isPreorder && <><LocalizedText>Pre-order</LocalizedText> · </>}
+                      {formatDateTime(purchase.createdAt)} · {purchase.userId}
+                    </small>
                   </div>
                   <span className={styles.adminPurchaseAmount}>{purchase.priceComponents?.length || purchase.sparkTypePaid ? (
                     <SparkPrice components={(purchase.priceComponents?.length

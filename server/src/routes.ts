@@ -1260,18 +1260,25 @@ export const registerRoutes = async (
       }), request);
       const key = idempotencyKey(request) ?? input.requestId;
       const result = await withIdempotency(app.db, principal.userId, 'shop:purchase', key,
-        { productId: input.productId, location: input.location }, 201,
+        { productId: input.productId, location: input.location, fulfillment: input.fulfillment }, 201,
         async (db) => {
           const purchase = await purchaseProduct(db, principal, input.productId, request.id, input.location);
           const product = purchase.inventoryItem.product;
           const fulfillment = await createShopFulfillment(db, principal, purchase.purchase.id,
-            purchase.purchase.productName, product.fulfillmentKind, product.fulfillmentContactId, input.fulfillment);
-          await createNotification(db, principal.userId, 'PurchaseCompleted', 'Purchase completed',
-            `Your purchase of ${purchase.purchase.productName} is complete.`, 'Purchase', purchase.purchase.id);
+            purchase.purchase.productName, product.fulfillmentKind, product.fulfillmentContactId, input.fulfillment,
+            purchase.purchase.isPreorder);
+          await createNotification(db, principal.userId, 'PurchaseCompleted',
+            purchase.purchase.isPreorder ? 'Pre-order placed' : 'Purchase completed',
+            purchase.purchase.isPreorder
+              ? `Your pre-order of ${purchase.purchase.productName} was placed and sent for fulfillment.`
+              : `Your purchase of ${purchase.purchase.productName} is complete.`,
+            'Purchase', purchase.purchase.id);
           await enqueueOutbox(db, 'PurchaseCompleted', 'Purchase', purchase.purchase.id, purchase.purchase);
-          await writeAudit(db, { actorUserId: principal.userId, action: 'PURCHASE_COMPLETED', objectType: 'Purchase',
+          await writeAudit(db, { actorUserId: principal.userId,
+            action: purchase.purchase.isPreorder ? 'PREORDER_PLACED' : 'PURCHASE_COMPLETED', objectType: 'Purchase',
             objectId: purchase.purchase.id, after: { productId: input.productId, location: input.location,
-              priceComponents: purchase.purchase.priceComponents }, requestId: request.id, ip: request.ip,
+              priceComponents: purchase.purchase.priceComponents, isPreorder: purchase.purchase.isPreorder },
+            requestId: request.id, ip: request.ip,
             userAgent: request.headers['user-agent'] });
           return { ...(await shopSnapshot(db, principal, input.location)), ...purchase, fulfillment };
         });

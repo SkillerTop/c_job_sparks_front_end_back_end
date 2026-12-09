@@ -8,6 +8,7 @@ export interface RecognitionRecipientOption {
   title: string;
   departmentId: string;
   departmentIds?: string[];
+  departmentName: string;
 }
 
 interface EligibleRecipientResponse extends RecognitionRecipientOption {
@@ -19,12 +20,17 @@ export const useRecognitionRecipients = (
   actorId: string,
 ): RecognitionRecipientOption[] => {
   const localRecipients = useMemo(
-    () => snapshot?.employees.filter(
-      (employee) =>
-        employee.active &&
-        employee.id !== actorId &&
-        ['Employee', 'Coordinator', 'GPM'].includes(employee.role),
-    ) ?? [],
+    () => snapshot?.employees
+      .filter(
+        (employee) =>
+          employee.active &&
+          employee.id !== actorId &&
+          ['Employee', 'Coordinator', 'GPM'].includes(employee.role),
+      )
+      .map((employee) => ({
+        ...employee,
+        departmentName: snapshot.departments.find((department) => department.id === employee.departmentId)?.name ?? '',
+      })) ?? [],
     [snapshot, actorId],
   );
   const [serverRecipients, setServerRecipients] = useState<EligibleRecipientResponse[] | null>(null);
