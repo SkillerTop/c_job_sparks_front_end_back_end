@@ -140,7 +140,7 @@ for (const match of categoryCatalog.matchAll(/^\s*\('[^']+','[^']+','[^']+','[^'
 }
 
 const publicErrorFactories = new Set([
-  'Error', 'ApiError', 'badRequest', 'conflict', 'forbidden', 'notFound', 'unauthorized',
+  'Error', 'ApiError', 'ApiClientError', 'badRequest', 'conflict', 'forbidden', 'notFound', 'unauthorized',
 ]);
 for (const file of [...codeFiles(sourceRoot), ...codeFiles(path.resolve('server/src'))]) {
   const isServerFile = file.includes(`${path.sep}server${path.sep}src${path.sep}`);

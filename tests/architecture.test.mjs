@@ -134,7 +134,13 @@ test('production Nginx serves static pages with security headers and HSTS on TLS
     assert.match(headers, new RegExp(header));
   assert.match(headers, /frame-ancestors 'none'/);
   assert.match(web, /include \/etc\/nginx\/security-headers\.conf/);
+  assert.match(web, /map \$http_x_forwarded_proto \$static_hsts/);
+  assert.match(web, /default "";/);
+  assert.match(web, /https "max-age=31536000; includeSubDomains";/);
+  assert.match(headers, /Strict-Transport-Security \$static_hsts always/);
+  assert.equal((web.match(/include \/etc\/nginx\/security-headers\.conf/g) ?? []).length, 3);
   assert.match(host, /listen 443 ssl/);
+  assert.match(host, /proxy_hide_header Strict-Transport-Security/);
   assert.match(host, /Strict-Transport-Security/);
   assert.ok(host.indexOf('Strict-Transport-Security') > host.indexOf('listen 443 ssl'));
 });

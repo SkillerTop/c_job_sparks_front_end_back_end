@@ -146,6 +146,15 @@ curl -fsS https://YOUR_DOMAIN/health/ready
 
 Never edit an applied migration. Add a new numbered migration. Never run `docker compose down -v` on a server containing real data.
 
+Migration `0029_office_chair_description.sql` corrects the known EUR 300 chair offer that mentions EUR 200 in its description. It publishes a new product version and preserves earlier purchases, prices, media and historical descriptions. It leaves the EUR 200 offer and custom descriptions unchanged. Apply it only after the database backup above.
+
+The web container now sends HSTS when its trusted reverse proxy supplies `X-Forwarded-Proto: https`; HTTP responses omit it. Keep the web port bound to localhost as in `compose.prod.yaml`, and have the TLS proxy overwrite that header. The supplied host Nginx template emits HSTS at the TLS edge and hides duplicate upstream HSTS headers. If updating an existing host configuration, review and merge the template changes while retaining the real domain and certificate paths, then run `sudo nginx -t` before reloading Nginx. Verify HTML and assets, including error responses, after deployment:
+
+```bash
+curl -sSI https://YOUR_DOMAIN/
+curl -sSI https://YOUR_DOMAIN/assets/missing-asset.js
+```
+
 ## 9. Back up data
 
 Database backup:
