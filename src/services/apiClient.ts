@@ -112,6 +112,10 @@ export const apiRequest = async <T>(
         await delay(retryDelay(attempt));
         continue;
       }
+      if (error instanceof TypeError && !requestInit.signal?.aborted)
+        throw new ApiClientError('Could not connect to the server. Check your internet connection and try again.', 0, 'NETWORK_ERROR');
+      if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError') && !requestInit.signal?.aborted)
+        throw new ApiClientError('The server took too long to respond. Please try again.', 0, 'REQUEST_TIMEOUT');
       throw error;
     }
   }

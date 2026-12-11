@@ -39,6 +39,7 @@ export function ProductCard({
   } as const;
   const reduced = useReducedMotion();
   const { t, localize } = useUserPreferences();
+  const descriptionText = localize(product.description);
   const descriptionId = useId();
   const descriptionRef = useRef<HTMLParagraphElement>(null);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
@@ -59,7 +60,7 @@ export function ProductCard({
   useEffect(() => {
     setDescriptionExpanded(false);
     setDescriptionCanExpand(false);
-  }, [product.id, product.description]);
+  }, [product.id, descriptionText]);
   useLayoutEffect(() => {
     if (descriptionExpanded) return;
     const description = descriptionRef.current;
@@ -73,7 +74,7 @@ export function ProductCard({
       observer?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [descriptionExpanded, product.description]);
+  }, [descriptionExpanded, descriptionText]);
   return (
     <motion.article
       className={`${styles.productCard} ${rarityClass(product.rarity)}`}
@@ -93,7 +94,7 @@ export function ProductCard({
             ref={descriptionRef}
             className={`${styles.productDescription} ${descriptionExpanded ? styles.productDescriptionExpanded : ''}`}
           >
-            {product.description}
+            {descriptionText}
           </p>
           {(descriptionCanExpand || descriptionExpanded) && (
             <button

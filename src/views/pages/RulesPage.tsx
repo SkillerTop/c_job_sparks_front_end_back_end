@@ -30,8 +30,9 @@ const tierDescriptions: Record<SparkType, string> = {
   Radiant: 'Permanent company-wide distinction from Top Management.',
 };
 
-const performanceThresholdBands = (tiers: PerformanceRewardTier[]) => {
-  const score = (value: number) => value.toFixed(2);
+const performanceThresholdBands = (tiers: PerformanceRewardTier[], locale: string) => {
+  const formatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const score = (value: number) => formatter.format(value);
 
   if (tiers.length === 0) return [];
 
@@ -44,9 +45,10 @@ const performanceThresholdBands = (tiers: PerformanceRewardTier[]) => {
 };
 
 function PerformanceThresholds({ tiers }: { tiers: PerformanceRewardTier[] }) {
+  const { locale } = useUserPreferences();
   return (
     <ul className={rulesStyles.thresholdBands}>
-      {performanceThresholdBands(tiers).map((band) => (
+      {performanceThresholdBands(tiers, locale).map((band) => (
         <li key={`${band.range}-${band.reward}`}>
           <span className={rulesStyles.thresholdRange}>{band.range}</span>
           <strong className={rulesStyles.thresholdReward}>
@@ -135,7 +137,7 @@ export function RulesPage() {
             <article className={`${rulesStyles.rulesTierCard} ${styles[`tone${type}`]}`} key={type}>
               <SparkBadge type={type} />
               <h3>{type}</h3>
-              <p>{tierDescriptions[type]}</p>
+              <p>{localize(tierDescriptions[type])}</p>
             </article>
           ))}
         </div>
@@ -152,9 +154,7 @@ export function RulesPage() {
           </div>
           <ul className={rulesStyles.rulesList}>
             <li>
-              <LocalizedText>Employees, Coordinators and GPMs start with </LocalizedText>{settings.peerBaseLimit} <LocalizedText>peer nominations per
-              quarter. Heads and Top Management use their award workspaces instead.
-            </LocalizedText></li>
+              <LocalizedText>{`Employees, Coordinators and GPMs start with ${settings.peerBaseLimit} peer nomination${settings.peerBaseLimit === 1 ? '' : 's'} per quarter. Heads and Top Management use their award workspaces instead.`}</LocalizedText></li>
             <li><LocalizedText>Recipients are active Employees, Coordinators or GPMs; self-recognition is blocked.</LocalizedText></li>
             <li><LocalizedText>Pending requests reserve a nomination. Rejection releases it.</LocalizedText></li>
             <li><LocalizedText>After the quarterly nomination is used, you may gift the category amount from your own White Sparks. The amount is reserved until the Head decides and is returned after rejection.</LocalizedText></li>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { apiRequest } from '../src/services/apiClient.ts';
+import { ApiClientError, apiRequest } from '../src/services/apiClient.ts';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
@@ -22,7 +22,13 @@ test('POST is never retried without an idempotency key', async () => {
     calls += 1;
     throw new TypeError('response was lost');
   };
-  await assert.rejects(apiRequest('/fault/post', { method: 'POST', body: '{}', retries: 2 }), /response was lost/);
+  await assert.rejects(apiRequest('/fault/post', { method: 'POST', body: '{}', retries: 2 }), (error) => {
+    assert.ok(error instanceof ApiClientError);
+    assert.equal(error.code, 'NETWORK_ERROR');
+    assert.match(error.message, /Check your internet connection/);
+    assert.doesNotMatch(error.message, /response was lost|Failed to fetch/);
+    return true;
+  });
   assert.equal(calls, 1);
 });
 
@@ -44,5 +50,29 @@ test('request timeout aborts a stalled request', async () => {
   globalThis.fetch = async (_url, init) => new Promise((_resolve, reject) => {
     init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true });
   });
-  await assert.rejects(apiRequest('/fault/timeout', { timeoutMs: 5, retries: 0 }), /timeout|aborted/i);
+  await assert.rejects(apiRequest('/fault/timeout', { timeoutMs: 5, retries: 0 }), (error) => {
+    assert.ok(error instanceof ApiClientError);
+    assert.equal(error.code, 'REQUEST_TIMEOUT');
+    return true;
+  });
+});
+
+test('a caller cancellation is preserved and never retried as a network failure', async () => {
+  const controller = new AbortController();
+  const reason = new DOMException('Cancelled by caller', 'AbortError');
+  controller.abort(reason);
+  let calls = 0;
+  globalThis.fetch = async (_url, init) => {
+    calls += 1;
+    init.signal.throwIfAborted();
+  };
+  await assert.rejects(apiRequest('/fault/cancel', { signal: controller.signal }), (error) => error === reason);
+  assert.equal(calls, 1);
+});
+
+test('network recovery succeeds on the next explicit request', async () => {
+  globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(apiRequest('/fault/recover', { retries: 0 }), { code: 'NETWORK_ERROR' });
+  globalThis.fetch = async () => new Response(JSON.stringify({ recovered: true }));
+  assert.deepEqual(await apiRequest('/fault/recover'), { recovered: true });
 });

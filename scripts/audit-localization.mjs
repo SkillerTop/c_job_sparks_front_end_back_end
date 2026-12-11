@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { collectLocalizedStrings, unwrapExpression } from './lib/localization-ast.mjs';
 
 const sourceRoot = path.resolve('src');
 const localizationFile = path.join(sourceRoot, 'services', 'contentLocalization.ts');
@@ -8,6 +9,7 @@ const awareComponents = new Map([
   ['PageHeader', new Set(['eyebrow', 'title', 'description'])],
   ['EmptyState', new Set(['title', 'description'])],
   ['Modal', new Set(['title', 'description'])],
+  ['BalanceCard', new Set(['caption'])],
 ]);
 
 function sourceFiles(directory) {
@@ -33,8 +35,10 @@ function dictionaryKeys(names) {
   for (const statement of parsed.statements) {
     if (!ts.isVariableStatement(statement)) continue;
     for (const declaration of statement.declarationList.declarations) {
-      if (!ts.isIdentifier(declaration.name) || !names.has(declaration.name.text) || !declaration.initializer || !ts.isObjectLiteralExpression(declaration.initializer)) continue;
-      for (const property of declaration.initializer.properties) {
+      if (!ts.isIdentifier(declaration.name) || !names.has(declaration.name.text) || !declaration.initializer) continue;
+      const initializer = unwrapExpression(declaration.initializer);
+      if (!ts.isObjectLiteralExpression(initializer)) continue;
+      for (const property of initializer.properties) {
         if (!ts.isPropertyAssignment(property)) continue;
         const name = property.name;
         if (ts.isStringLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name)) keys.add(name.text.trim());
@@ -116,27 +120,11 @@ const recordShop = (value, node) => {
   if (!phrases.has(phrase)) phrases.set(phrase, []);
   phrases.get(phrase).push(`${path.relative(process.cwd(), shopConstantsFile)}:${shopParsed.getLineAndCharacterOfPosition(node.getStart(shopParsed)).line + 1}`);
 };
-const collectShopStrings = (node, labelsOnly = false) => {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-    recordShop(node.text, node);
-    return;
-  }
-  if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) return;
-  if (ts.isObjectLiteralExpression(node)) {
-    for (const property of node.properties) {
-      if (!ts.isPropertyAssignment(property)) continue;
-      const propertyName = property.name.getText(shopParsed).replace(/^['"]|['"]$/g, '');
-      if (!labelsOnly || propertyName === 'label') collectShopStrings(property.initializer, labelsOnly);
-    }
-    return;
-  }
-  if (ts.isArrayLiteralExpression(node)) for (const item of node.elements) collectShopStrings(item, labelsOnly);
-};
 for (const statement of shopParsed.statements) {
   if (!ts.isVariableStatement(statement)) continue;
   for (const declaration of statement.declarationList.declarations) {
     if (!ts.isIdentifier(declaration.name) || !shopCollections.has(declaration.name.text) || !declaration.initializer) continue;
-    collectShopStrings(declaration.initializer, declaration.name.text !== 'SHOP_TEXT' && declaration.name.text !== 'RARITY_LABELS');
+    collectLocalizedStrings(declaration.initializer, recordShop, declaration.name.text !== 'SHOP_TEXT' && declaration.name.text !== 'RARITY_LABELS');
   }
 }
 
@@ -202,8 +190,8 @@ for (const file of [...codeFiles(sourceRoot), ...codeFiles(path.resolve('server/
   visit(parsed);
 }
 
-const uk = dictionaryKeys(new Set(['uk', 'supplementalUk', 'catalogUk', 'interfaceUk', 'errorUk', 'serverErrorUk']));
-const ru = dictionaryKeys(new Set(['ru', 'supplementalRu', 'catalogRu', 'interfaceRu', 'errorRu', 'serverErrorRu']));
+const uk = dictionaryKeys(new Set(['uk', 'supplementalUk', 'catalogUk', 'interfaceUk', 'errorUk', 'serverErrorUk', 'auditUk']));
+const ru = dictionaryKeys(new Set(['ru', 'supplementalRu', 'catalogRu', 'interfaceRu', 'errorRu', 'serverErrorRu', 'auditRu']));
 const missing = [...phrases].filter(([phrase]) => !uk.has(phrase) || !ru.has(phrase));
 for (const [phrase, locations] of missing) {
   console.log(`${JSON.stringify(phrase)}\t${uk.has(phrase) ? '' : 'UK '}${ru.has(phrase) ? '' : 'RU '}\t${locations.join(', ')}`);

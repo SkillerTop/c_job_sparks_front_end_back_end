@@ -3,6 +3,7 @@ import type { SpendableSparkBalances } from '@/models/shop';
 import { formatSparkAmount, SPENDABLE_SPARK_TYPES } from '@/utils/shop';
 import { SparkIcon } from '@/views/components/common/SparkIcon';
 import styles from '@/views/styles/shop.module.css';import { useLocalizedShopText } from '@/hooks/useLocalizedShopText';
+import { useUserPreferences } from '@/controllers/UserPreferencesContext';
 
 
 export function SparkWallet({
@@ -15,8 +16,9 @@ export function SparkWallet({
   loading?: boolean;
 }) {
   const shopText = useLocalizedShopText();
+  const { localize } = useUserPreferences();
   const readable = balances
-    ? SPENDABLE_SPARK_TYPES.map((type) => `${formatSparkAmount(balances[type])} ${type} Sparks`).join(', ')
+    ? SPENDABLE_SPARK_TYPES.map((type) => localize(`Available ${type} Sparks: ${formatSparkAmount(balances[type])}`)).join('; ')
     : shopText.status.balanceUnavailable;
   return (
     <div

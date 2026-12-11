@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, describe, test } from 'node:test';
@@ -1660,6 +1661,58 @@ if (!sourceDatabaseUrl) {
         description: 'Parallel idempotency award.',
       }, awardKey);
       assert.equal(await count(`SELECT count(*) FROM app.award_requests WHERE requested_by_employee_id=$1`, [employeeIds.coordinator]), awardsBefore + 1);
+    });
+
+    test('chair copy correction versions only the mismatched offer and can be safely repeated', async () => {
+      const sql = await readFile(resolve(dirname(fileURLToPath(import.meta.url)), '../../migrations/0029_office_chair_description.sql'), 'utf8');
+      const client = await databasePool.connect();
+      try {
+        await client.query('BEGIN');
+        const template = (await client.query<{ snapshot: Record<string, unknown> }>(
+          'SELECT to_jsonb(version) AS snapshot FROM app.product_versions version LIMIT 1',
+        )).rows[0]!.snapshot;
+        const description = 'Choose a chair up to 200 euros in JYSK catalogue (BG) https://jysk.bg/';
+        const fixtures = [
+          { title: 'Office chair up to 300 € (jysk.bg)', description },
+          { title: 'Office chair up to 200 € (jysk.bg)', description },
+          { title: 'Office chair up to 300 € (jysk.bg)', description: 'Custom administrator description' },
+        ];
+        const ids: string[] = [];
+        const versionIds: string[] = [];
+        for (const fixture of fixtures) {
+          const id = randomUUID();
+          const versionId = randomUUID();
+          ids.push(id);
+          versionIds.push(versionId);
+          await client.query(`INSERT INTO app.products (id,sku,category_id)
+            SELECT $1,$2,category_id FROM app.products LIMIT 1`, [id, `audit-${id}`]);
+          await client.query(`INSERT INTO app.product_versions
+            SELECT * FROM jsonb_populate_record(NULL::app.product_versions,$1::jsonb)`, [JSON.stringify({
+            ...template, id: versionId, product_id: id, version: 1, name: fixture.title,
+            description: fixture.description, status: 'Active', available_from: '2020-01-01T00:00:00Z', available_to: null,
+          })]);
+        }
+        await client.query(sql);
+        await client.query(sql);
+        const versions = (await client.query<{
+          id: string; product_id: string; description: string; status: string;
+          price_components: unknown; available_from: string; available_to: string | null;
+        }>('SELECT * FROM app.product_versions WHERE product_id=ANY($1::uuid[]) ORDER BY version', [ids])).rows;
+        const corrected = versions.filter((version) => version.product_id === ids[0]);
+        assert.equal(corrected.length, 2, 'retry must not create another version');
+        assert.equal(corrected[0]!.id, versionIds[0], 'historical foreign keys must retain their target');
+        assert.equal(corrected[0]!.description, description);
+        assert.equal(corrected[0]!.status, 'Retired');
+        assert.match(corrected[1]!.description, /up to 300 euros/);
+        assert.equal(corrected[1]!.status, 'Active');
+        assert.deepEqual(corrected[1]!.price_components, corrected[0]!.price_components);
+        assert.equal(new Date(corrected[0]!.available_to!).getTime(), new Date(corrected[1]!.available_from).getTime());
+        assert.equal(versions.filter((version) => version.product_id === ids[1]).length, 1);
+        assert.equal(versions.filter((version) => version.product_id === ids[2]).length, 1);
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+      }
     });
 
     test('eligible-recipient SQL remains set-based with a realistic directory volume', async () => {

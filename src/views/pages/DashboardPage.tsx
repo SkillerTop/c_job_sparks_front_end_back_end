@@ -137,19 +137,17 @@ export function DashboardPage() {
             <div>
               <Star size={15} />
               <span>
-                <strong>{data.categories}</strong> <LocalizedText>categories
-              </LocalizedText></span>
+                <strong>{data.categories}</strong> {localize(`${data.categories} ${data.categories === 1 ? 'category' : 'categories'}`).replace(/^\d+\s*/, '')}</span>
             </div>
             <div>
               <Award size={15} />
               <span>
-                <strong>{data.lifetimeAchievements}</strong> <LocalizedText>lifetime achievements
-              </LocalizedText></span>
+                <strong>{data.lifetimeAchievements}</strong> {localize(`${data.lifetimeAchievements} lifetime achievement${data.lifetimeAchievements === 1 ? '' : 's'}`).replace(/^\d+\s*/, '')}</span>
             </div>
             <div>
               <BarChart3 size={15} />
               <span>
-                <strong>{data.latestPerformance?.kpi.toFixed(2) ?? '—'}</strong> <LocalizedText>latest KPI
+                <strong>{data.latestPerformance ? new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(data.latestPerformance.kpi) : '—'}</strong> <LocalizedText>latest KPI
               </LocalizedText></span>
             </div>
           </div>

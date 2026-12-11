@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import ts from 'typescript';
+import { collectLocalizedStrings } from '../scripts/lib/localization-ast.mjs';
 import { EN_TRANSLATIONS, translate } from '@/constants/translations';
 import { localizeContent } from '@/services/contentLocalization';
 
@@ -114,4 +116,56 @@ test('localizes the revised Rules and pre-order copy without the retired GPM quo
   assert.equal(localizeContent('ru', 'Pre-order'), 'Предзаказ');
   assert.equal(localizeContent('uk', 'Available for pre-order'), 'Доступно для передзамовлення');
   assert.equal(localizeContent('ru', 'Confirm pre-order'), 'Подтвердите предзаказ');
+});
+
+test('localization audit traverses readonly, satisfies and parenthesized shop dictionaries', () => {
+  const parsed = ts.createSourceFile('fixture.ts', `const COPY = (({
+    inventory: { empty: 'Your inventory is empty' },
+    options: ['Catalog filters'],
+  }) as const) satisfies Record<string, unknown>;`, ts.ScriptTarget.Latest, true);
+  const collected = [];
+  collectLocalizedStrings(parsed.statements[0].declarationList.declarations[0].initializer, (value) => collected.push(value));
+  assert.deepEqual(collected, ['Your inventory is empty', 'Catalog filters']);
+});
+
+test('audit copy includes inventory, approval, accessible balances and retry errors in both languages', () => {
+  const phrases = [
+    'Your inventory is empty', 'Visit the shop and choose your first reward.', 'Go to Reward Shop',
+    'Approved', 'Catalog filters', 'Reward categories', 'Reward catalog', 'Sort rewards',
+    'Available White Sparks: 1 234', 'Available Blue Sparks: 0',
+    'Total debit for this conversion', 'Active tasks', 'Completed tasks',
+    'Choose another filter or return later when new tasks are published.',
+    'Could not connect to the server. Check your internet connection and try again.',
+    'The server took too long to respond. Please try again.',
+  ];
+  for (const language of ['uk', 'ru']) for (const phrase of phrases) {
+    assert.notEqual(localizeContent(language, phrase), phrase, `${language}: ${phrase}`);
+  }
+});
+
+test('counted dashboard and leaderboard messages use contextual plural forms', () => {
+  for (const [count, ruCategory, ukCategory] of [
+    [0, 'категорий', 'категорій'], [1, 'категория', 'категорія'],
+    [2, 'категории', 'категорії'], [5, 'категорий', 'категорій'],
+    [11, 'категорий', 'категорій'], [21, 'категория', 'категорія'], [22, 'категории', 'категорії'],
+  ]) {
+    const source = `${count} ${count === 1 ? 'category' : 'categories'}`;
+    assert.equal(localizeContent('ru', source), `${count} ${ruCategory}`);
+    assert.equal(localizeContent('uk', source), `${count} ${ukCategory}`);
+  }
+  assert.equal(localizeContent('ru', 'Down 1 place this month'), 'Опустились на 1 позицию за этот месяц');
+  assert.equal(localizeContent('ru', 'Down 2 places this month'), 'Опустились на 2 позиции за этот месяц');
+  assert.equal(localizeContent('uk', 'Up 5 places this month'), 'Піднялися на 5 позицій цього місяця');
+  assert.equal(localizeContent('ru', '0 lifetime achievements'), '0 достижений за всё время');
+  const source = 'Employees, Coordinators and GPMs start with 1 peer nomination per quarter. Heads and Top Management use their award workspaces instead.';
+  assert.match(localizeContent('ru', source), /1 номинация/);
+  assert.match(localizeContent('uk', source), /1 номінація/);
+});
+
+test('known shop content is localized without changing amounts, links or custom administrator copy', () => {
+  const source = 'More than just a mug - it’s a lifestyle upgrade! Sip your favorite tea, admire the prestigious logo, proudly display it on your desk. Perfect for hot beverages, cold beverages, and the warm feeling of being recognized. Warning: may cause excessive pride and spontaneous logo admiration. Availability disclaimer: This exclusive item may not always be in stock. If we run out, fear not - more mugs will be ordered and delivered as soon as they become available.';
+  assert.match(localizeContent('ru', source), /кружка/);
+  assert.match(localizeContent('uk', source.replace(' Sip', '\nSip')), /чашка/);
+  assert.equal(localizeContent('en', source), source);
+  assert.equal(localizeContent('ru', '  Custom administrator\nproduct description  '), '  Custom administrator\nproduct description  ');
 });

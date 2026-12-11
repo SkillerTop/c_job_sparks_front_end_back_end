@@ -87,7 +87,7 @@ export function PurchaseModal({
             <div>
               <RarityBadge rarity={product.rarity} />
               <h3>{product.name}</h3>
-              <p>{product.description}</p>
+              <p><LocalizedText>{product.description}</LocalizedText></p>
             </div>
           </div>
           {error && <Feedback tone="error">{error}</Feedback>}

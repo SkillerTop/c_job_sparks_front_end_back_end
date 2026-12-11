@@ -6,6 +6,7 @@ import { formatDateTime } from '@/utils/formatters';
 import { ProductVisual } from './ProductVisual';
 import { RarityBadge } from './RarityBadge';
 import styles from '@/views/styles/shop.module.css';import { useLocalizedShopText } from '@/hooks/useLocalizedShopText';
+import { LocalizedText } from '@/views/components/common/LocalizedText';
 
 
 export function InventoryItem({
@@ -34,7 +35,7 @@ export function InventoryItem({
             {shopText.inventory.statuses[item.status]}
           </span>
         </div>
-        <p>{item.product.description}</p>
+        <p><LocalizedText>{item.product.description}</LocalizedText></p>
         <dl className={styles.inventoryMeta}>
           <div><dt>{shopText.labels.purchasedAt}</dt><dd>{formatDateTime(item.createdAt)}</dd></div>
           <div>

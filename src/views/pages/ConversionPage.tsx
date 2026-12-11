@@ -132,7 +132,7 @@ export function ConversionPage() {
             </LocalizedText></strong>
           </div>
           <div className={styles.feeRow}>
-            <span><LocalizedText>Total debit per complete bundle</LocalizedText></span>
+            <span><LocalizedText>Total debit for this conversion</LocalizedText></span>
             <strong>
               {totalDebit} {from}
             </strong>

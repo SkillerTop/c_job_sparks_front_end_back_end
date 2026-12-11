@@ -121,9 +121,9 @@ export function LeaderboardCard({ snapshot, currentUserId }: {
                 </div>
                 <p className={styles.movement}>
                   {current.rankChange > 0 ? (
-                    <><TrendingUp size={15} /> <LocalizedText>Up </LocalizedText>{current.rankChange}<LocalizedText> places this month</LocalizedText></>
+                    <><TrendingUp size={15} /> <LocalizedText>{`Up ${current.rankChange} place${current.rankChange === 1 ? '' : 's'} this month`}</LocalizedText></>
                   ) : current.rankChange < 0 ? (
-                    <><TrendingDown size={15} /> <LocalizedText>Down </LocalizedText>{Math.abs(current.rankChange)}<LocalizedText> places this month</LocalizedText></>
+                    <><TrendingDown size={15} /> <LocalizedText>{`Down ${Math.abs(current.rankChange)} place${Math.abs(current.rankChange) === 1 ? '' : 's'} this month`}</LocalizedText></>
                   ) : (
                     <><LocalizedText>No position change this month</LocalizedText></>
                   )}

@@ -19,8 +19,8 @@ import styles from '@/views/styles/taskBoard.module.css';
 
 const blankDraft: TaskBoardDraft = { title: '', description: '', rewardComponents: [{ sparkType: 'White', amount: 1 }], dueDate: null };
 const filters: Array<{ value: TaskBoardFilter; label: string }> = [
-  { value: 'all', label: 'All' }, { value: 'active', label: 'Active' },
-  { value: 'booked', label: 'Booked' }, { value: 'completed', label: 'Completed' },
+  { value: 'all', label: 'All tasks' }, { value: 'active', label: 'Active tasks' },
+  { value: 'booked', label: 'Booked tasks' }, { value: 'completed', label: 'Completed tasks' },
   { value: 'mine', label: 'Created by me' }, { value: 'assigned', label: 'Booked by me' },
 ];
 const statusLabel: Record<TaskBoardItem['status'], string> = {
@@ -181,7 +181,9 @@ export function TaskBoardPage() {
           </div>
         </section>
         {controller.loading ? <div className={`${appStyles.panel} ${styles.boardState}`} role="status"><RefreshCcw className={styles.spinner} size={20} /><LocalizedText>Loading Task Board…</LocalizedText></div>
-          : controller.items.length === 0 ? <EmptyState title="No tasks in this view" description="Choose another filter or publish a new task." />
+          : controller.items.length === 0 ? <EmptyState title="No tasks in this view" description={controller.canCreate
+            ? 'Choose another filter or publish a new task.'
+            : 'Choose another filter or return later when new tasks are published.'} />
           : <section className={styles.grid} aria-label="Task Board items">
             {controller.items.map((item) => (
               <article key={item.id} className={`${appStyles.panel} ${styles.card} ${cardTone[item.status]}`}>

@@ -44,6 +44,7 @@ test('the MVP schema is complete and ordered', async () => {
     '0026_task_board_creation_notifications.sql',
     '0027_employee_departments.sql',
     '0028_peer_recognition_privacy_and_personal_sparks.sql',
+    '0029_office_chair_description.sql',
   ]);
   for (const table of [
     'users', 'employees', 'departments', 'roles', 'role_assignments', 'projects', 'project_members',

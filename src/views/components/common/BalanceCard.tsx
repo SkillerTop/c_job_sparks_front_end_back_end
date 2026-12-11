@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { SparkIcon } from './SparkIcon';
 import type { SparkType } from '@/models';
+import { useUserPreferences } from '@/controllers/UserPreferencesContext';
 import styles from '@/views/styles/app.module.css';
 
 const captions: Record<SparkType, string> = {
@@ -22,6 +23,7 @@ export function BalanceCard({
   caption?: string;
 }) {
   const reduced = useReducedMotion();
+  const { localize, locale } = useUserPreferences();
   return (
     <motion.article
       className={`${styles.balanceCard} ${styles[`tone${type}`]}`}
@@ -34,8 +36,8 @@ export function BalanceCard({
         <SparkIcon type={type} size={type === 'Radiant' ? 40 : 32} />
       </span>
       <p>{type}</p>
-      <strong>{value}</strong>
-      <small>{caption}</small>
+      <strong>{new Intl.NumberFormat(locale).format(value)}</strong>
+      <small>{localize(caption)}</small>
     </motion.article>
   );
 }
